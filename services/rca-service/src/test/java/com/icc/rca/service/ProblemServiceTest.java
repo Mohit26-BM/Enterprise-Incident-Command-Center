@@ -33,8 +33,8 @@ import com.icc.rca.itsm.ProblemStore;
 import com.icc.rca.itsm.ProblemStore.ActionData;
 import com.icc.rca.itsm.ProblemStore.NewProblem;
 import com.icc.rca.mapper.ProblemMapper;
-import com.icc.rca.repository.CorrectiveActionRepository;
-import com.icc.rca.repository.ProblemIncidentRepository;
+import com.icc.rca.dao.CorrectiveActionDao;
+import com.icc.rca.dao.ProblemIncidentDao;
 import com.icc.servicenow.ServiceNowException;
 import com.icc.servicenow.ServiceNowException.Kind;
 import feign.FeignException;
@@ -78,9 +78,9 @@ class ProblemServiceTest {
     @Mock
     private ProblemPeople people;
     @Mock
-    private CorrectiveActionRepository actionRepository;
+    private CorrectiveActionDao actionDao;
     @Mock
-    private ProblemIncidentRepository linkRepository;
+    private ProblemIncidentDao linkDao;
     @Mock
     private IncidentClient incidentClient;
     @Mock
@@ -93,7 +93,7 @@ class ProblemServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ProblemService(store, refs, people, actionRepository, linkRepository, incidentClient,
+        service = new ProblemService(store, refs, people, actionDao, linkDao, incidentClient,
                 majorIncidentClient, new ProblemMapper(), auditService);
         ProblemRef ref = ref(7L, "p7", "PRB0040020");
         when(refs.byId(7L)).thenReturn(ref);
@@ -106,7 +106,7 @@ class ProblemServiceTest {
         when(people.idOf("sn-sai")).thenReturn(3L);
         when(people.idOf("sn-vinod")).thenReturn(1L);
         when(people.snOf(3L)).thenReturn("sn-sai");
-        when(actionRepository.findByProblemIdOrderByIdAsc(any())).thenReturn(List.of());
+        when(actionDao.findByProblemIdOrderByIdAsc(any())).thenReturn(List.of());
     }
 
     private static ProblemRef ref(Long id, String sysId, String number) {
@@ -144,7 +144,7 @@ class ProblemServiceTest {
         assertEquals("It was down", sent.getValue().description());
         assertEquals(24L, newKey.getMajorIncidentId());
         verify(refs).save(newKey);
-        verify(linkRepository, org.mockito.Mockito.times(2)).save(any(ProblemIncident.class));
+        verify(linkDao, org.mockito.Mockito.times(2)).save(any(ProblemIncident.class));
         verify(auditService).record(eq(1L), eq("PROBLEM_CREATED"), eq("PROBLEM"), eq(9L), any());
         assertEquals(9L, response.id());
         assertEquals(List.of(ProblemAction.CONFIRM), response.availableActions());
@@ -183,8 +183,8 @@ class ProblemServiceTest {
 
     @Test
     void get_returnsTheProblemFromServiceNow_withItsIncidentsAndCorrectiveActions() {
-        when(linkRepository.findByKeyProblemId(7L)).thenReturn(List.of(new ProblemIncident(7L, 9L), new ProblemIncident(7L, 4L)));
-        when(actionRepository.findByProblemIdOrderByIdAsc(7L))
+        when(linkDao.findByKeyProblemId(7L)).thenReturn(List.of(new ProblemIncident(7L, 9L), new ProblemIncident(7L, 4L)));
+        when(actionDao.findByProblemIdOrderByIdAsc(7L))
                 .thenReturn(List.of(new CorrectiveAction(7L, "Add memory", 3L, LocalDate.now().plusDays(3))));
 
         ProblemDetailResponse detail = service.get(7L);
@@ -283,7 +283,7 @@ class ProblemServiceTest {
 
     @Test
     void whenAProblemEnds_theIncidentsItCoversAreTold_andAFailureDoesNotStopTheClosing() {
-        when(linkRepository.findByKeyProblemId(7L)).thenReturn(List.of(new ProblemIncident(7L, 4L), new ProblemIncident(7L, 5L)));
+        when(linkDao.findByKeyProblemId(7L)).thenReturn(List.of(new ProblemIncident(7L, 4L), new ProblemIncident(7L, 5L)));
         when(incidentClient.problemClosed(eq(4L), any())).thenReturn(null);
         when(incidentClient.problemClosed(eq(5L), any())).thenThrow(new RuntimeException("incident service is down"));
         when(store.press(eq("p7"), eq(ProblemAction.CANCEL), any())).thenReturn(closed(ResolutionCode.CANCELED));
@@ -302,7 +302,7 @@ class ProblemServiceTest {
         ProblemRef originalKey = ref(8L, "p8", "PRB0040021");
         when(refs.byId(8L)).thenReturn(originalKey);
         when(store.find("p8")).thenReturn(Optional.of(record("p8", ProblemStatus.ASSESS)));
-        when(linkRepository.findByKeyProblemId(7L)).thenReturn(List.of(new ProblemIncident(7L, 4L)));
+        when(linkDao.findByKeyProblemId(7L)).thenReturn(List.of(new ProblemIncident(7L, 4L)));
         when(store.press(eq("p7"), eq(ProblemAction.MARK_DUPLICATE), any())).thenReturn(closed(ResolutionCode.DUPLICATE));
 
         service.markDuplicate(7L, new MarkDuplicateRequest(8L), admin);
@@ -313,13 +313,13 @@ class ProblemServiceTest {
     @Test
     void whenAProblemEnds_itsOpenCorrectiveActionsAreMarkedDone() {
         CorrectiveAction open = new CorrectiveAction(7L, "Add memory", 3L, LocalDate.now().plusDays(3));
-        when(actionRepository.findByProblemIdOrderByIdAsc(7L)).thenReturn(List.of(open));
+        when(actionDao.findByProblemIdOrderByIdAsc(7L)).thenReturn(List.of(open));
         when(store.press(eq("p7"), eq(ProblemAction.CANCEL), any())).thenReturn(closed(ResolutionCode.CANCELED));
 
         service.cancel(7L, new CancelRequest("Raised by mistake"), admin);
 
         assertEquals(ActionStatus.DONE, open.getStatus());
-        verify(actionRepository).save(open);
+        verify(actionDao).save(open);
     }
 
     @Test
@@ -355,8 +355,8 @@ class ProblemServiceTest {
         when(store.find("p8")).thenReturn(Optional.of(record("p8", ProblemStatus.ASSESS)));
         when(store.press(eq("p7"), eq(ProblemAction.MARK_DUPLICATE), any())).thenReturn(closed(ResolutionCode.DUPLICATE));
 
-        when(linkRepository.findByKeyProblemId(8L)).thenReturn(List.of(new ProblemIncident(8L, 4L)));
-        when(linkRepository.findByKeyProblemId(7L)).thenReturn(List.of(new ProblemIncident(7L, 4L), new ProblemIncident(7L, 9L)));
+        when(linkDao.findByKeyProblemId(8L)).thenReturn(List.of(new ProblemIncident(8L, 4L)));
+        when(linkDao.findByKeyProblemId(7L)).thenReturn(List.of(new ProblemIncident(7L, 4L), new ProblemIncident(7L, 9L)));
 
         service.markDuplicate(7L, new MarkDuplicateRequest(8L), admin);
 
@@ -364,7 +364,7 @@ class ProblemServiceTest {
         verify(store).press(eq("p7"), eq(ProblemAction.MARK_DUPLICATE), data.capture());
         assertEquals("p8", data.getValue().duplicateOfSn());
         ArgumentCaptor<ProblemIncident> linked = ArgumentCaptor.forClass(ProblemIncident.class);
-        verify(linkRepository).save(linked.capture());
+        verify(linkDao).save(linked.capture());
         assertEquals(9L, linked.getValue().getKey().incidentId());
         assertEquals(8L, linked.getValue().getKey().problemId());
     }
@@ -399,7 +399,7 @@ class ProblemServiceTest {
     @Test
     void stats_areCountedByServiceNow_andTheOpenActionsByICC() {
         when(store.countByStatus()).thenReturn(Map.of(ProblemStatus.NEW, 2L, ProblemStatus.CLOSED, 3L));
-        when(actionRepository.countByStatus(ActionStatus.OPEN)).thenReturn(4L);
+        when(actionDao.countByStatus(ActionStatus.OPEN)).thenReturn(4L);
 
         ProblemStatsResponse stats = service.stats();
 

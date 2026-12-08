@@ -4,7 +4,7 @@ import com.icc.common.error.NotFoundException;
 import com.icc.incident.entity.IncidentRef;
 import com.icc.incident.entity.IncidentState;
 import com.icc.incident.itsm.IncidentRecord;
-import com.icc.incident.repository.IncidentRefRepository;
+import com.icc.incident.dao.IncidentRefDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,7 +31,7 @@ import static org.mockito.Mockito.when;
 class IncidentRefServiceTest {
 
     @Mock
-    private IncidentRefRepository repository;
+    private IncidentRefDao repository;
 
     private IncidentRefService service;
 

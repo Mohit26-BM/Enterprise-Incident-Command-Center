@@ -5,14 +5,14 @@ import com.icc.assignment.dto.LoginResponse;
 import com.icc.assignment.entity.AppUser;
 import com.icc.assignment.exception.InvalidCredentialsException;
 import com.icc.assignment.mapper.UserMapper;
-import com.icc.assignment.repository.AppUserRepository;
+import com.icc.assignment.dao.UserDao;
 import com.icc.common.audit.AuditService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.icc.assignment.entity.Team;
 import com.icc.assignment.exception.IdentityUnavailableException;
 import com.icc.assignment.itsm.IdentityProvider;
-import com.icc.assignment.repository.TeamRepository;
+import com.icc.assignment.dao.TeamDao;
 import com.icc.common.error.ForbiddenException;
 import com.icc.servicenow.ServiceNowException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 @Service
 public class AuthService {
 
-    private final AppUserRepository userRepository;
+    private final UserDao userDao;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final UserMapper userMapper;
@@ -31,27 +31,27 @@ public class AuthService {
 
     // Set only when the login is checked in ServiceNow (icc.identity.mode=servicenow); otherwise null and the local table is used.
     private final IdentityProvider identityProvider;
-    private final TeamRepository teamRepository;
+    private final TeamDao teamDao;
     private final GroupRoleResolver groupRoleResolver;
 
     /** The login checked against the local table (the default). */
-    public AuthService(AppUserRepository userRepository, PasswordEncoder passwordEncoder,
+    public AuthService(UserDao userDao, PasswordEncoder passwordEncoder,
                        TokenService tokenService, UserMapper userMapper, AuditService auditService) {
-        this(userRepository, passwordEncoder, tokenService, userMapper, auditService, Optional.empty(), null, null);
+        this(userDao, passwordEncoder, tokenService, userMapper, auditService, Optional.empty(), null, null);
     }
 
     @Autowired
-    public AuthService(AppUserRepository userRepository, PasswordEncoder passwordEncoder,
+    public AuthService(UserDao userDao, PasswordEncoder passwordEncoder,
                        TokenService tokenService, UserMapper userMapper, AuditService auditService,
-                       Optional<IdentityProvider> identityProvider, TeamRepository teamRepository,
+                       Optional<IdentityProvider> identityProvider, TeamDao teamDao,
                        GroupRoleResolver groupRoleResolver) {
-        this.userRepository = userRepository;
+        this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.userMapper = userMapper;
         this.auditService = auditService;
         this.identityProvider = identityProvider.orElse(null);
-        this.teamRepository = teamRepository;
+        this.teamDao = teamDao;
         this.groupRoleResolver = groupRoleResolver;
     }
 
@@ -78,7 +78,7 @@ public class AuthService {
             auditService.record(null, "LOGIN_FAILED", "USER", null, "Failed login attempt");
             throw new InvalidCredentialsException();
         }
-        Map<String, Long> teamIds = teamRepository.findAll().stream().collect(Collectors.toMap(Team::getName, Team::getId));
+        Map<String, Long> teamIds = teamDao.findAll().stream().collect(Collectors.toMap(Team::getName, Team::getId));
         GroupRoleResolver.Resolved resolved = groupRoleResolver.resolve(identity.groups(), teamIds).orElse(null);
         if (resolved == null) {
             // Rule 7: a person must be in a group, and the group must carry a role.
@@ -86,12 +86,12 @@ public class AuthService {
             throw new ForbiddenException("Your ServiceNow account is in no ICC group, so it has no role here. "
                     + "Ask an administrator to add it to one of the groups that end with _eicc.");
         }
-        AppUser user = userRepository.findByUsername(identity.userName())
+        AppUser user = userDao.findByUsername(identity.userName())
                 .map(existing -> {
                     existing.refreshFromServiceNow(identity.fullName(), identity.email(), resolved.role(), resolved.teamId(), identity.sysId());
-                    return userRepository.save(existing);
+                    return userDao.save(existing);
                 })
-                .orElseGet(() -> userRepository.save(new AppUser(identity.userName(), identity.fullName(), identity.email(),
+                .orElseGet(() -> userDao.save(new AppUser(identity.userName(), identity.fullName(), identity.email(),
                         resolved.role(), resolved.teamId(), identity.sysId())));
         auditService.record(user.getId(), "LOGIN_SUCCESS", "USER", user.getId(), "Checked in ServiceNow");
         // D50: the token and the answer carry every role the groups give, not only the main one.
@@ -100,7 +100,7 @@ public class AuthService {
     }
 
     private LoginResponse loginWithLocalTable(LoginRequest request) {
-        AppUser user = userRepository.findByUsername(request.username()).orElse(null);
+        AppUser user = userDao.findByUsername(request.username()).orElse(null);
 
         boolean valid = user != null
                 && user.isActive()

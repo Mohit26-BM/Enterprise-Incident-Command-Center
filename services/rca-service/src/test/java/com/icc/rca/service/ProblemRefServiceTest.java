@@ -4,7 +4,7 @@ import com.icc.common.error.NotFoundException;
 import com.icc.rca.entity.ProblemRef;
 import com.icc.rca.entity.ProblemStatus;
 import com.icc.rca.itsm.ProblemRecord;
-import com.icc.rca.repository.ProblemRefRepository;
+import com.icc.rca.dao.ProblemRefDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,7 +31,7 @@ import static org.mockito.Mockito.when;
 class ProblemRefServiceTest {
 
     @Mock
-    private ProblemRefRepository repository;
+    private ProblemRefDao repository;
 
     private ProblemRefService service;
 

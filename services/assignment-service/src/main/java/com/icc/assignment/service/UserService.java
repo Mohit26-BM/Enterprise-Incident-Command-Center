@@ -3,10 +3,9 @@ package com.icc.assignment.service;
 import com.icc.assignment.dto.UserResponse;
 import com.icc.assignment.dto.UserSummaryResponse;
 import com.icc.assignment.mapper.UserMapper;
-import com.icc.assignment.repository.AppUserRepository;
+import com.icc.assignment.dao.UserDao;
 import com.icc.common.error.NotFoundException;
 import com.icc.common.jwt.JwtClaims;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -15,16 +14,16 @@ import com.icc.assignment.dto.InternalUserResponse;
 @Service
 public class UserService {
 
-    private final AppUserRepository userRepository;
+    private final UserDao userDao;
     private final UserMapper userMapper;
 
-    public UserService(AppUserRepository userRepository, UserMapper userMapper) {
-        this.userRepository = userRepository;
+    public UserService(UserDao userDao, UserMapper userMapper) {
+        this.userDao = userDao;
         this.userMapper = userMapper;
     }
 
     public UserResponse getMe(JwtClaims claims) {
-        return userRepository.findById(claims.userId())
+        return userDao.findById(claims.userId())
                 .map(user -> userMapper.toResponse(user, claims.roles()))   // the roles come from the token (D50)
                 .orElseThrow(() -> new NotFoundException("User", claims.userId()));
     }
@@ -37,7 +36,7 @@ public class UserService {
         if (serviceNowIds == null || serviceNowIds.isEmpty()) {
             return List.of();
         }
-        return userRepository.findByExternalIdIn(serviceNowIds).stream()
+        return userDao.findByExternalIds(serviceNowIds).stream()
                 .map(userMapper::toInternal)
                 .toList();
     }
@@ -47,13 +46,13 @@ public class UserService {
         if (ids == null || ids.isEmpty()) {
             return List.of();
         }
-        return userRepository.findAllById(ids).stream()
+        return userDao.findByIds(ids).stream()
                 .map(userMapper::toInternal)
                 .toList();
     }
 
     public List<UserSummaryResponse> listUsers() {
-        return userRepository.findAll(Sort.by("id")).stream()
+        return userDao.findAllOrderedById().stream()
                 .map(userMapper::toSummary)
                 .toList();
     }

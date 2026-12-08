@@ -4,8 +4,8 @@ import com.icc.assignment.dto.ResolveResponse;
 import com.icc.assignment.dto.RuleResponse;
 import com.icc.assignment.entity.AssignmentRule;
 import com.icc.assignment.mapper.RuleMapper;
-import com.icc.assignment.repository.AssignmentRuleRepository;
-import com.icc.assignment.repository.TeamRepository;
+import com.icc.assignment.dao.AssignmentRuleDao;
+import com.icc.assignment.dao.TeamDao;
 import com.icc.common.audit.AuditService;
 import com.icc.common.error.BadRequestException;
 import com.icc.common.error.NotFoundException;
@@ -34,9 +34,9 @@ import static org.mockito.Mockito.when;
 class AssignmentServiceTest {
 
     @Mock
-    private AssignmentRuleRepository ruleRepository;
+    private AssignmentRuleDao ruleDao;
     @Mock
-    private TeamRepository teamRepository;
+    private TeamDao teamDao;
     @Mock
     private AuditService auditService;
 
@@ -45,12 +45,12 @@ class AssignmentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AssignmentService(ruleRepository, teamRepository, new RuleMapper(), auditService);
+        service = new AssignmentService(ruleDao, teamDao, new RuleMapper(), auditService);
     }
 
     @Test
     void resolve_returnsTheTeamOfTheActiveRule() {
-        when(ruleRepository.findByCategoryAndActiveTrue("Network"))
+        when(ruleDao.findActiveByCategory("Network"))
                 .thenReturn(Optional.of(new AssignmentRule(3L, "Network", 2L, true)));
 
         ResolveResponse response = service.resolveTeam("Network");
@@ -60,7 +60,7 @@ class AssignmentServiceTest {
 
     @Test
     void resolve_withoutARule_isNotFound() {
-        when(ruleRepository.findByCategoryAndActiveTrue("Printing")).thenReturn(Optional.empty());
+        when(ruleDao.findActiveByCategory("Printing")).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> service.resolveTeam("Printing"));
     }
@@ -68,8 +68,8 @@ class AssignmentServiceTest {
     @Test
     void updateRule_changesTheTeam_andAudits() {
         AssignmentRule rule = new AssignmentRule(3L, "Network", 2L, true);
-        when(ruleRepository.findById(3L)).thenReturn(Optional.of(rule));
-        when(teamRepository.existsById(4L)).thenReturn(true);
+        when(ruleDao.findById(3L)).thenReturn(Optional.of(rule));
+        when(teamDao.existsById(4L)).thenReturn(true);
 
         RuleResponse response = service.updateRule(3L, 4L, admin);
 
@@ -81,15 +81,15 @@ class AssignmentServiceTest {
 
     @Test
     void updateRule_withUnknownRule_isNotFound() {
-        when(ruleRepository.findById(99L)).thenReturn(Optional.empty());
+        when(ruleDao.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> service.updateRule(99L, 4L, admin));
     }
 
     @Test
     void updateRule_withUnknownTeam_isRejected_andNotAudited() {
-        when(ruleRepository.findById(3L)).thenReturn(Optional.of(new AssignmentRule(3L, "Network", 2L, true)));
-        when(teamRepository.existsById(77L)).thenReturn(false);
+        when(ruleDao.findById(3L)).thenReturn(Optional.of(new AssignmentRule(3L, "Network", 2L, true)));
+        when(teamDao.existsById(77L)).thenReturn(false);
 
         assertThrows(BadRequestException.class, () -> service.updateRule(3L, 77L, admin));
 

@@ -5,8 +5,8 @@ import com.icc.incident.entity.IncidentComment;
 import com.icc.incident.entity.SyncStatus;
 import com.icc.incident.itsm.ItsmPort;
 import com.icc.incident.itsm.ItsmPort.SyncOutcome;
-import com.icc.incident.repository.IncidentCommentRepository;
-import com.icc.incident.repository.IncidentRepository;
+import com.icc.incident.dao.IncidentCommentDao;
+import com.icc.incident.dao.IncidentDao;
 import com.icc.servicenow.ServiceNowException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,11 +41,11 @@ public class IncidentSyncService {
 
     private enum Result { SYNCED, FAILED, RETRY_LATER }
 
-    private final IncidentRepository incidents;
-    private final IncidentCommentRepository comments;
+    private final IncidentDao incidents;
+    private final IncidentCommentDao comments;
     private final ItsmPort itsm;
 
-    public IncidentSyncService(IncidentRepository incidents, IncidentCommentRepository comments, ItsmPort itsm) {
+    public IncidentSyncService(IncidentDao incidents, IncidentCommentDao comments, ItsmPort itsm) {
         this.incidents = incidents;
         this.comments = comments;
         this.itsm = itsm;

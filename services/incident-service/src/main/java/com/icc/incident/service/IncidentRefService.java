@@ -3,7 +3,7 @@ package com.icc.incident.service;
 import com.icc.common.error.NotFoundException;
 import com.icc.incident.entity.IncidentRef;
 import com.icc.incident.itsm.IncidentRecord;
-import com.icc.incident.repository.IncidentRefRepository;
+import com.icc.incident.dao.IncidentRefDao;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -18,9 +18,9 @@ import java.util.Map;
 @Service
 public class IncidentRefService {
 
-    private final IncidentRefRepository repository;
+    private final IncidentRefDao repository;
 
-    public IncidentRefService(IncidentRefRepository repository) {
+    public IncidentRefService(IncidentRefDao repository) {
         this.repository = repository;
     }
 

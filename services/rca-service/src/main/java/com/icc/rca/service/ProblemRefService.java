@@ -3,7 +3,7 @@ package com.icc.rca.service;
 import com.icc.common.error.NotFoundException;
 import com.icc.rca.entity.ProblemRef;
 import com.icc.rca.itsm.ProblemRecord;
-import com.icc.rca.repository.ProblemRefRepository;
+import com.icc.rca.dao.ProblemRefDao;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -18,9 +18,9 @@ import java.util.Map;
 @Service
 public class ProblemRefService {
 
-    private final ProblemRefRepository repository;
+    private final ProblemRefDao repository;
 
-    public ProblemRefService(ProblemRefRepository repository) {
+    public ProblemRefService(ProblemRefDao repository) {
         this.repository = repository;
     }
 

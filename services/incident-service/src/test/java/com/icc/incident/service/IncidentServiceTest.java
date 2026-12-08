@@ -25,8 +25,8 @@ import com.icc.incident.entity.IncidentComment;
 import com.icc.incident.entity.IncidentState;
 import com.icc.incident.itsm.ItsmSettings;
 import com.icc.incident.mapper.IncidentMapper;
-import com.icc.incident.repository.IncidentCommentRepository;
-import com.icc.incident.repository.IncidentRepository;
+import com.icc.incident.dao.IncidentCommentDao;
+import com.icc.incident.dao.IncidentDao;
 import feign.FeignException;
 import feign.Request;
 import feign.RequestTemplate;
@@ -64,9 +64,9 @@ import static org.mockito.Mockito.when;
 class IncidentServiceTest {
 
     @Mock
-    private IncidentRepository incidentRepository;
+    private IncidentDao incidentDao;
     @Mock
-    private IncidentCommentRepository commentRepository;
+    private IncidentCommentDao commentDao;
     @Mock
     private AssignmentClient assignmentClient;
     @Mock
@@ -81,7 +81,7 @@ class IncidentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new IncidentService(incidentRepository, commentRepository, assignmentClient,
+        service = new IncidentService(incidentDao, commentDao, assignmentClient,
                 new PriorityCalculator(), new IncidentMapper(), auditService, new ItsmSettings("local"));
     }
 
@@ -95,7 +95,7 @@ class IncidentServiceTest {
     }
 
     private void given(Incident incident) {
-        when(incidentRepository.findById(incident.getId())).thenReturn(Optional.of(incident));
+        when(incidentDao.findById(incident.getId())).thenReturn(Optional.of(incident));
     }
 
     private FeignException feignNotFound() {
@@ -110,7 +110,7 @@ class IncidentServiceTest {
     @Test
     void create_calculatesPriority_routesToTheTeam_andNumbersTheIncident() {
         when(assignmentClient.resolve("Network")).thenReturn(new ResolveResponse(2L));
-        when(incidentRepository.save(any(Incident.class))).thenAnswer(invocation -> {
+        when(incidentDao.save(any(Incident.class))).thenAnswer(invocation -> {
             Incident saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 12L);
             return saved;
@@ -134,7 +134,7 @@ class IncidentServiceTest {
         assertThrows(BadRequestException.class, () -> service.create(
                 new CreateIncidentRequest("x", "y", "Printing", null, 2, 2), employee));
 
-        verify(incidentRepository, never()).save(any());
+        verify(incidentDao, never()).save(any());
     }
 
     @Test
@@ -144,7 +144,7 @@ class IncidentServiceTest {
         assertThrows(BadRequestException.class, () -> service.create(
                 new CreateIncidentRequest("x", "y", "Other", null, 2, 2), employee));
 
-        verify(incidentRepository, never()).save(any());
+        verify(incidentDao, never()).save(any());
     }
 
     // ------------------------------------------------------------------ list
@@ -164,7 +164,7 @@ class IncidentServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void list_returnsAPageOfIncidents() {
-        when(incidentRepository.findAll(any(Specification.class), any(Pageable.class)))
+        when(incidentDao.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(incident(5L, IncidentState.NEW))));
 
         PageResponse<IncidentResponse> page = service.list("assigned", "new", "switch", 0, 20, engineer);
@@ -186,19 +186,19 @@ class IncidentServiceTest {
     @Test
     void get_anEmployeeSeesCommentsButNeverWorkNotes() {
         given(incident(5L, IncidentState.IN_PROGRESS));
-        when(commentRepository.findByIncidentIdAndTypeOrderByIdAsc(5L, CommentType.COMMENT))
+        when(commentDao.findByIncidentIdAndTypeOrderByIdAsc(5L, CommentType.COMMENT))
                 .thenReturn(List.of(new IncidentComment(5L, CommentType.COMMENT, "Hello", 6L)));
 
         IncidentDetailResponse detail = service.get(5L, employee);
 
         assertEquals(1, detail.comments().size());
-        verify(commentRepository, never()).findByIncidentIdOrderByIdAsc(anyLong());
+        verify(commentDao, never()).findByIncidentIdOrderByIdAsc(anyLong());
     }
 
     @Test
     void get_anEngineerSeesEverything() {
         given(incident(5L, IncidentState.IN_PROGRESS));
-        when(commentRepository.findByIncidentIdOrderByIdAsc(5L)).thenReturn(List.of(
+        when(commentDao.findByIncidentIdOrderByIdAsc(5L)).thenReturn(List.of(
                 new IncidentComment(5L, CommentType.COMMENT, "Hello", 6L),
                 new IncidentComment(5L, CommentType.WORK_NOTE, "Checking the cable", 3L)));
 
@@ -209,7 +209,7 @@ class IncidentServiceTest {
 
     @Test
     void get_unknownIncident_isNotFound() {
-        when(incidentRepository.findById(99L)).thenReturn(Optional.empty());
+        when(incidentDao.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class, () -> service.get(99L, engineer));
     }
@@ -256,7 +256,7 @@ class IncidentServiceTest {
 
         assertThrows(ForbiddenException.class,
                 () -> service.addComment(5L, new AddCommentRequest(CommentType.WORK_NOTE, "secret"), employee));
-        verify(commentRepository, never()).save(any());
+        verify(commentDao, never()).save(any());
     }
 
     @Test
@@ -271,7 +271,7 @@ class IncidentServiceTest {
     @Test
     void addComment_anEngineerCanWriteAWorkNote() {
         given(incident(5L, IncidentState.IN_PROGRESS));
-        when(commentRepository.save(any(IncidentComment.class))).thenAnswer(i -> i.getArgument(0));
+        when(commentDao.save(any(IncidentComment.class))).thenAnswer(i -> i.getArgument(0));
 
         CommentResponse response = service.addComment(5L,
                 new AddCommentRequest(CommentType.WORK_NOTE, " Replacing the cable "), engineer);
@@ -292,7 +292,7 @@ class IncidentServiceTest {
     @Test
     void addComment_onAResolvedIncident_isAllowed_soItCanBeFollowedUpAndReopened() {
         given(incident(5L, IncidentState.RESOLVED));
-        when(commentRepository.save(any(IncidentComment.class))).thenAnswer(i -> i.getArgument(0));
+        when(commentDao.save(any(IncidentComment.class))).thenAnswer(i -> i.getArgument(0));
 
         CommentResponse response = service.addComment(5L, new AddCommentRequest(CommentType.COMMENT, "still broken"), engineer);
 
@@ -324,7 +324,7 @@ class IncidentServiceTest {
         assertNull(incident.getResolvedAt());
         assertNull(incident.getClosedAt());
         // The reason is saved as a comment the reporter can see.
-        verify(commentRepository).save(argThat(c -> c.getType() == CommentType.COMMENT && c.getBody().equals("Reopened: Still failing")));
+        verify(commentDao).save(argThat(c -> c.getType() == CommentType.COMMENT && c.getBody().equals("Reopened: Still failing")));
         verify(auditService).record(eq(3L), eq("INCIDENT_REOPENED"), eq("INCIDENT"), eq(5L), eq("From RESOLVED"));
     }
 
@@ -374,7 +374,7 @@ class IncidentServiceTest {
             given(incident(5L, state));
             assertThrows(ConflictException.class, () -> service.reopen(5L, new ReopenRequest("x"), engineer));
         }
-        verify(commentRepository, never()).save(any());
+        verify(commentDao, never()).save(any());
     }
 
     // ---------------------------------------------------------------- accept

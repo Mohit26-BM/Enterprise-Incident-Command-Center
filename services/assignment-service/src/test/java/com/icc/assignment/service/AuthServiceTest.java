@@ -5,7 +5,7 @@ import com.icc.assignment.dto.LoginResponse;
 import com.icc.assignment.entity.AppUser;
 import com.icc.assignment.exception.InvalidCredentialsException;
 import com.icc.assignment.mapper.UserMapper;
-import com.icc.assignment.repository.AppUserRepository;
+import com.icc.assignment.dao.UserDao;
 import com.icc.common.audit.AuditService;
 import com.icc.common.jwt.Role;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +30,7 @@ import static org.mockito.Mockito.when;
 class AuthServiceTest {
 
     @Mock
-    private AppUserRepository userRepository;
+    private UserDao userDao;
     @Mock
     private TokenService tokenService;
     @Mock
@@ -41,7 +41,7 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AuthService(userRepository, encoder, tokenService, new UserMapper(), auditService);
+        service = new AuthService(userDao, encoder, tokenService, new UserMapper(), auditService);
     }
 
     private AppUser user(boolean active) {
@@ -52,7 +52,7 @@ class AuthServiceTest {
     @Test
     void correctPassword_returnsTokenAndUser_andAuditsTheLogin() {
         AppUser engineer = user(true);
-        when(userRepository.findByUsername("sd.engineer")).thenReturn(Optional.of(engineer));
+        when(userDao.findByUsername("sd.engineer")).thenReturn(Optional.of(engineer));
         when(tokenService.createToken(engineer)).thenReturn("the-token");
         when(tokenService.expirySeconds()).thenReturn(3600L);
 
@@ -67,7 +67,7 @@ class AuthServiceTest {
 
     @Test
     void wrongPassword_isRejected_andAuditedAsFailed() {
-        when(userRepository.findByUsername("sd.engineer")).thenReturn(Optional.of(user(true)));
+        when(userDao.findByUsername("sd.engineer")).thenReturn(Optional.of(user(true)));
 
         assertThrows(InvalidCredentialsException.class,
                 () -> service.login(new LoginRequest("sd.engineer", "wrong")));
@@ -77,7 +77,7 @@ class AuthServiceTest {
 
     @Test
     void unknownUser_getsTheSameError() {
-        when(userRepository.findByUsername("nobody")).thenReturn(Optional.empty());
+        when(userDao.findByUsername("nobody")).thenReturn(Optional.empty());
 
         InvalidCredentialsException error = assertThrows(InvalidCredentialsException.class,
                 () -> service.login(new LoginRequest("nobody", "x")));
@@ -88,7 +88,7 @@ class AuthServiceTest {
 
     @Test
     void inactiveUser_isRejectedEvenWithTheRightPassword() {
-        when(userRepository.findByUsername("sd.engineer")).thenReturn(Optional.of(user(false)));
+        when(userDao.findByUsername("sd.engineer")).thenReturn(Optional.of(user(false)));
 
         assertThrows(InvalidCredentialsException.class,
                 () -> service.login(new LoginRequest("sd.engineer", "secret-pw")));

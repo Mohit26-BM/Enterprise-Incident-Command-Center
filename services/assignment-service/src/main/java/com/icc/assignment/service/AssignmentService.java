@@ -4,13 +4,12 @@ import com.icc.assignment.dto.ResolveResponse;
 import com.icc.assignment.dto.RuleResponse;
 import com.icc.assignment.entity.AssignmentRule;
 import com.icc.assignment.mapper.RuleMapper;
-import com.icc.assignment.repository.AssignmentRuleRepository;
-import com.icc.assignment.repository.TeamRepository;
+import com.icc.assignment.dao.AssignmentRuleDao;
+import com.icc.assignment.dao.TeamDao;
 import com.icc.common.audit.AuditService;
 import com.icc.common.error.BadRequestException;
 import com.icc.common.error.NotFoundException;
 import com.icc.common.jwt.JwtClaims;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,37 +19,37 @@ import java.util.List;
 @Service
 public class AssignmentService {
 
-    private final AssignmentRuleRepository ruleRepository;
-    private final TeamRepository teamRepository;
+    private final AssignmentRuleDao ruleDao;
+    private final TeamDao teamDao;
     private final RuleMapper ruleMapper;
     private final AuditService auditService;
 
-    public AssignmentService(AssignmentRuleRepository ruleRepository, TeamRepository teamRepository,
+    public AssignmentService(AssignmentRuleDao ruleDao, TeamDao teamDao,
                              RuleMapper ruleMapper, AuditService auditService) {
-        this.ruleRepository = ruleRepository;
-        this.teamRepository = teamRepository;
+        this.ruleDao = ruleDao;
+        this.teamDao = teamDao;
         this.ruleMapper = ruleMapper;
         this.auditService = auditService;
     }
 
     /** Called by the Incident service when an incident is reported. */
     public ResolveResponse resolveTeam(String category) {
-        AssignmentRule rule = ruleRepository.findByCategoryAndActiveTrue(category)
+        AssignmentRule rule = ruleDao.findActiveByCategory(category)
                 .orElseThrow(() -> new NotFoundException("No assignment rule for category " + category));
         return new ResolveResponse(rule.getTeamId());
     }
 
     public List<RuleResponse> listRules() {
-        return ruleRepository.findAll(Sort.by("id")).stream()
+        return ruleDao.findAllOrderedById().stream()
                 .map(ruleMapper::toResponse)
                 .toList();
     }
 
     @Transactional
     public RuleResponse updateRule(Long ruleId, Long teamId, JwtClaims actor) {
-        AssignmentRule rule = ruleRepository.findById(ruleId)
+        AssignmentRule rule = ruleDao.findById(ruleId)
                 .orElseThrow(() -> new NotFoundException("Assignment rule", ruleId));
-        if (!teamRepository.existsById(teamId)) {
+        if (!teamDao.existsById(teamId)) {
             throw new BadRequestException("Team " + teamId + " does not exist");
         }
 

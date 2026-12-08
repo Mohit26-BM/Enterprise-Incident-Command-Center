@@ -6,8 +6,8 @@ import com.icc.incident.entity.IncidentComment;
 import com.icc.incident.entity.SyncStatus;
 import com.icc.incident.itsm.ItsmPort;
 import com.icc.incident.itsm.ItsmPort.SyncOutcome;
-import com.icc.incident.repository.IncidentCommentRepository;
-import com.icc.incident.repository.IncidentRepository;
+import com.icc.incident.dao.IncidentCommentDao;
+import com.icc.incident.dao.IncidentDao;
 import com.icc.incident.service.IncidentSyncService.Report;
 import com.icc.servicenow.ServiceNowException;
 import com.icc.servicenow.ServiceNowException.Kind;
@@ -39,9 +39,9 @@ import static org.mockito.Mockito.when;
 class IncidentSyncServiceTest {
 
     @Mock
-    private IncidentRepository incidents;
+    private IncidentDao incidents;
     @Mock
-    private IncidentCommentRepository comments;
+    private IncidentCommentDao comments;
     @Mock
     private ItsmPort itsm;
 

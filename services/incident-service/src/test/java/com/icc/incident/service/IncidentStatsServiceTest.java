@@ -3,7 +3,7 @@ package com.icc.incident.service;
 import com.icc.incident.dto.IncidentStatsResponse;
 import com.icc.incident.entity.Incident;
 import com.icc.incident.entity.IncidentState;
-import com.icc.incident.repository.IncidentRepository;
+import com.icc.incident.dao.IncidentDao;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -24,7 +24,7 @@ import static org.mockito.Mockito.when;
 class IncidentStatsServiceTest {
 
     @Mock
-    private IncidentRepository repository;
+    private IncidentDao repository;
 
     private final LocalDate today = LocalDate.of(2026, 11, 22);
 

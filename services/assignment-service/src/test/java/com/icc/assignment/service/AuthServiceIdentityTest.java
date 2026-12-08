@@ -9,8 +9,8 @@ import com.icc.assignment.exception.InvalidCredentialsException;
 import com.icc.assignment.itsm.IdentityProvider;
 import com.icc.assignment.itsm.IdentityProvider.Identity;
 import com.icc.assignment.mapper.UserMapper;
-import com.icc.assignment.repository.AppUserRepository;
-import com.icc.assignment.repository.TeamRepository;
+import com.icc.assignment.dao.UserDao;
+import com.icc.assignment.dao.TeamDao;
 import com.icc.common.audit.AuditService;
 import com.icc.common.error.ForbiddenException;
 import com.icc.common.jwt.Role;
@@ -44,9 +44,9 @@ import static org.mockito.Mockito.when;
 class AuthServiceIdentityTest {
 
     @Mock
-    private AppUserRepository userRepository;
+    private UserDao userDao;
     @Mock
-    private TeamRepository teamRepository;
+    private TeamDao teamDao;
     @Mock
     private TokenService tokenService;
     @Mock
@@ -60,9 +60,9 @@ class AuthServiceIdentityTest {
 
     @BeforeEach
     void setUp() {
-        service = new AuthService(userRepository, passwordEncoder, tokenService, new UserMapper(), auditService,
-                Optional.of(identityProvider), teamRepository, new GroupRoleResolver("_eicc"));
-        lenient().when(teamRepository.findAll()).thenReturn(List.of(new Team(1L, "Service Desk", "d"), new Team(2L, "Network", "n")));
+        service = new AuthService(userDao, passwordEncoder, tokenService, new UserMapper(), auditService,
+                Optional.of(identityProvider), teamDao, new GroupRoleResolver("_eicc"));
+        lenient().when(teamDao.findAll()).thenReturn(List.of(new Team(1L, "Service Desk", "d"), new Team(2L, "Network", "n")));
     }
 
     private Identity sai(String... groups) {
@@ -70,7 +70,7 @@ class AuthServiceIdentityTest {
     }
 
     private void saves() {
-        when(userRepository.save(any(AppUser.class))).thenAnswer(invocation -> {
+        when(userDao.save(any(AppUser.class))).thenAnswer(invocation -> {
             AppUser saved = invocation.getArgument(0);
             if (saved.getId() == null) {
                 ReflectionTestUtils.setField(saved, "id", 31L);
@@ -84,13 +84,13 @@ class AuthServiceIdentityTest {
     @Test
     void aNewPerson_isKept_withTheRoleAndTeamFromTheirGroup_andGetsAToken() {
         when(identityProvider.authenticate("sai@icc.com", "pw")).thenReturn(Optional.of(sai("Network_eicc")));
-        when(userRepository.findByUsername("sai@icc.com")).thenReturn(Optional.empty());
+        when(userDao.findByUsername("sai@icc.com")).thenReturn(Optional.empty());
         saves();
         ArgumentCaptor<AppUser> saved = ArgumentCaptor.forClass(AppUser.class);
 
         LoginResponse response = service.login(new LoginRequest("sai@icc.com", "pw"));
 
-        verify(userRepository).save(saved.capture());
+        verify(userDao).save(saved.capture());
         assertEquals(Role.SUPPORT_ENGINEER, saved.getValue().getRole());
         assertEquals(2L, saved.getValue().getTeamId());
         assertEquals("u1", saved.getValue().getExternalId());
@@ -102,7 +102,7 @@ class AuthServiceIdentityTest {
     void anExistingPerson_isRefreshedFromServiceNow_keepingTheirId() {
         AppUser existing = new AppUser(5L, "sai@icc.com", "hash", "Old Name", "old@icc.local", Role.EMPLOYEE, null, true);
         when(identityProvider.authenticate("sai@icc.com", "pw")).thenReturn(Optional.of(sai("Service Desk_eicc")));
-        when(userRepository.findByUsername("sai@icc.com")).thenReturn(Optional.of(existing));
+        when(userDao.findByUsername("sai@icc.com")).thenReturn(Optional.of(existing));
         saves();
 
         service.login(new LoginRequest("sai@icc.com", "pw"));
@@ -120,7 +120,7 @@ class AuthServiceIdentityTest {
         assertThrows(InvalidCredentialsException.class, () -> service.login(new LoginRequest("sai@icc.com", "bad")));
 
         verify(auditService).record(isNull(), eq("LOGIN_FAILED"), eq("USER"), isNull(), any());
-        verify(userRepository, never()).save(any());
+        verify(userDao, never()).save(any());
         verify(tokenService, never()).createToken(any(), anyList());
     }
 
@@ -129,7 +129,7 @@ class AuthServiceIdentityTest {
     void aMajorIncidentManagerInATeam_getsBothRoles_theTeam_andTheMainRoleFirst() {   // D50
         when(identityProvider.authenticate("sai@icc.com", "pw"))
                 .thenReturn(Optional.of(sai("Major Incident Managers_eicc", "Service Desk_eicc")));
-        when(userRepository.findByUsername("sai@icc.com")).thenReturn(Optional.empty());
+        when(userDao.findByUsername("sai@icc.com")).thenReturn(Optional.empty());
         saves();
         ArgumentCaptor<List<Role>> roles = ArgumentCaptor.forClass(List.class);
 
@@ -149,7 +149,7 @@ class AuthServiceIdentityTest {
         ForbiddenException e = assertThrows(ForbiddenException.class, () -> service.login(new LoginRequest("sai@icc.com", "pw")));
 
         assertEquals(true, e.getMessage().contains("_eicc"));
-        verify(userRepository, never()).save(any());
+        verify(userDao, never()).save(any());
     }
 
     @Test

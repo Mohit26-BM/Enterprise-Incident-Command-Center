@@ -28,8 +28,8 @@ import com.icc.incident.entity.IncidentComment;
 import com.icc.incident.entity.IncidentState;
 import com.icc.incident.itsm.ItsmSettings;
 import com.icc.incident.mapper.IncidentMapper;
-import com.icc.incident.repository.IncidentCommentRepository;
-import com.icc.incident.repository.IncidentRepository;
+import com.icc.incident.dao.IncidentCommentDao;
+import com.icc.incident.dao.IncidentDao;
 import com.icc.incident.repository.IncidentScope;
 import com.icc.incident.repository.IncidentSpecifications;
 import feign.FeignException;
@@ -56,19 +56,19 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 @ConditionalOnProperty(name = "icc.incident.store", havingValue = "local", matchIfMissing = true)
 public class IncidentService implements IncidentApi {
 
-    private final IncidentRepository incidentRepository;
-    private final IncidentCommentRepository commentRepository;
+    private final IncidentDao incidentDao;
+    private final IncidentCommentDao commentDao;
     private final AssignmentClient assignmentClient;
     private final PriorityCalculator priorityCalculator;
     private final IncidentMapper mapper;
     private final AuditService auditService;
     private final ItsmSettings itsmSettings;
 
-    public IncidentService(IncidentRepository incidentRepository, IncidentCommentRepository commentRepository,
+    public IncidentService(IncidentDao incidentDao, IncidentCommentDao commentDao,
                            AssignmentClient assignmentClient, PriorityCalculator priorityCalculator,
                            IncidentMapper mapper, AuditService auditService, ItsmSettings itsmSettings) {
-        this.incidentRepository = incidentRepository;
-        this.commentRepository = commentRepository;
+        this.incidentDao = incidentDao;
+        this.commentDao = commentDao;
         this.assignmentClient = assignmentClient;
         this.priorityCalculator = priorityCalculator;
         this.mapper = mapper;
@@ -93,7 +93,7 @@ public class IncidentService implements IncidentApi {
         // The display number comes from the id, which exists only after the first save.
         // Until then a short unique placeholder is used (the column is 20 characters long).
         incident.setNumber("TMP" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
-        Incident saved = incidentRepository.save(incident);
+        Incident saved = incidentDao.save(incident);
         saved.setNumber(String.format("INC%07d", saved.getId()));
 
         changed(saved);
@@ -111,7 +111,7 @@ public class IncidentService implements IncidentApi {
         }
         IncidentState state = parseState(stateText);
 
-        Page<Incident> result = incidentRepository.findAll(
+        Page<Incident> result = incidentDao.findAll(
                 IncidentSpecifications.matching(scope, state, text, caller),
                 PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
         return new PageResponse<>(result.getContent().stream().map(mapper::toResponse).toList(),
@@ -122,8 +122,8 @@ public class IncidentService implements IncidentApi {
     public IncidentDetailResponse get(Long id, JwtClaims caller) {
         Incident incident = findVisible(id, caller);
         List<IncidentComment> comments = caller.role() == Role.EMPLOYEE
-                ? commentRepository.findByIncidentIdAndTypeOrderByIdAsc(id, CommentType.COMMENT)
-                : commentRepository.findByIncidentIdOrderByIdAsc(id);
+                ? commentDao.findByIncidentIdAndTypeOrderByIdAsc(id, CommentType.COMMENT)
+                : commentDao.findByIncidentIdOrderByIdAsc(id);
         return new IncidentDetailResponse(mapper.toResponse(incident),
                 comments.stream().map(mapper::toComment).toList());
     }
@@ -419,7 +419,7 @@ public class IncidentService implements IncidentApi {
         if (itsmSettings.enabled()) {
             comment.requestSync();
         }
-        return commentRepository.save(comment);
+        return commentDao.save(comment);
     }
 
     /** The team's name, only as a copy for the sync: reporting an incident must not fail because of it. */
@@ -440,7 +440,7 @@ public class IncidentService implements IncidentApi {
     }
 
     private Incident find(Long id) {
-        return incidentRepository.findById(id).orElseThrow(() -> new NotFoundException("Incident", id));
+        return incidentDao.findById(id).orElseThrow(() -> new NotFoundException("Incident", id));
     }
 
     /** Employees see only their own incidents; for anyone else's it answers "not found". */

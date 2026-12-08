@@ -15,8 +15,8 @@ import com.icc.incident.entity.IncidentState;
 import com.icc.incident.entity.SyncStatus;
 import com.icc.incident.itsm.ItsmSettings;
 import com.icc.incident.mapper.IncidentMapper;
-import com.icc.incident.repository.IncidentCommentRepository;
-import com.icc.incident.repository.IncidentRepository;
+import com.icc.incident.dao.IncidentCommentDao;
+import com.icc.incident.dao.IncidentDao;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -39,9 +39,9 @@ import static org.mockito.Mockito.when;
 class IncidentSyncMarkingTest {
 
     @Mock
-    private IncidentRepository incidentRepository;
+    private IncidentDao incidentDao;
     @Mock
-    private IncidentCommentRepository commentRepository;
+    private IncidentCommentDao commentDao;
     @Mock
     private AssignmentClient assignmentClient;
     @Mock
@@ -51,7 +51,7 @@ class IncidentSyncMarkingTest {
     private final JwtClaims engineer = new JwtClaims(3L, "sai@icc.com", Role.SUPPORT_ENGINEER, 2L);
 
     private IncidentService service(String mode) {
-        return new IncidentService(incidentRepository, commentRepository, assignmentClient, new PriorityCalculator(),
+        return new IncidentService(incidentDao, commentDao, assignmentClient, new PriorityCalculator(),
                 new IncidentMapper(), auditService, new ItsmSettings(mode));
     }
 
@@ -65,7 +65,7 @@ class IncidentSyncMarkingTest {
 
     private void created() {
         when(assignmentClient.resolve("Network")).thenReturn(new ResolveResponse(2L));
-        when(incidentRepository.save(any(Incident.class))).thenAnswer(invocation -> {
+        when(incidentDao.save(any(Incident.class))).thenAnswer(invocation -> {
             Incident saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 12L);
             return saved;
@@ -82,7 +82,7 @@ class IncidentSyncMarkingTest {
 
         service("servicenow").create(new CreateIncidentRequest("Switch down", "Core switch is down", "Network", null, 1, 1), reporter);
 
-        verify(incidentRepository).save(saved.capture());
+        verify(incidentDao).save(saved.capture());
         assertEquals(SyncStatus.PENDING, saved.getValue().getSyncStatus());
         assertEquals("ananya@icc.com", saved.getValue().getReporterEmail());
         assertEquals("Network", saved.getValue().getAssignedTeamName());
@@ -95,7 +95,7 @@ class IncidentSyncMarkingTest {
 
         service("local").create(new CreateIncidentRequest("Switch down", "Core switch is down", "Network", null, 1, 1), reporter);
 
-        verify(incidentRepository).save(saved.capture());
+        verify(incidentDao).save(saved.capture());
         assertEquals(SyncStatus.LOCAL_ONLY, saved.getValue().getSyncStatus());
         assertEquals("ananya@icc.com", saved.getValue().getReporterEmail());
         assertNull(saved.getValue().getAssignedTeamName());
@@ -110,7 +110,7 @@ class IncidentSyncMarkingTest {
 
         service("servicenow").create(new CreateIncidentRequest("Switch down", "Core switch is down", "Network", null, 1, 1), reporter);
 
-        verify(incidentRepository).save(saved.capture());
+        verify(incidentDao).save(saved.capture());
         assertNull(saved.getValue().getAssignedTeamName());
         assertEquals(SyncStatus.PENDING, saved.getValue().getSyncStatus());
     }
@@ -120,7 +120,7 @@ class IncidentSyncMarkingTest {
     @Test
     void accepting_copiesTheEngineersEmail_andWaitsForTheSync() {
         Incident incident = incident(IncidentState.NEW);
-        when(incidentRepository.findById(5L)).thenReturn(Optional.of(incident));
+        when(incidentDao.findById(5L)).thenReturn(Optional.of(incident));
 
         service("servicenow").accept(5L, engineer);
 
@@ -131,7 +131,7 @@ class IncidentSyncMarkingTest {
     @Test
     void accepting_withTheSyncOff_leavesTheIncidentLocalOnly() {
         Incident incident = incident(IncidentState.NEW);
-        when(incidentRepository.findById(5L)).thenReturn(Optional.of(incident));
+        when(incidentDao.findById(5L)).thenReturn(Optional.of(incident));
 
         service("local").accept(5L, engineer);
 
@@ -144,7 +144,7 @@ class IncidentSyncMarkingTest {
         incident.setAssignedToId(3L);
         incident.setAssignedToEmail("sai@icc.com");
         incident.setAssignedTeamName("Network");
-        when(incidentRepository.findById(5L)).thenReturn(Optional.of(incident));
+        when(incidentDao.findById(5L)).thenReturn(Optional.of(incident));
         when(assignmentClient.teams()).thenReturn(List.of(new TeamDto(2L, "Network", "n"), new TeamDto(3L, "Database", "d")));
 
         service("servicenow").reassign(5L, 3L, engineer);
@@ -157,14 +157,14 @@ class IncidentSyncMarkingTest {
     @Test
     void aComment_waitsForTheSync_onlyWhenItIsOn() {
         Incident incident = incident(IncidentState.IN_PROGRESS);
-        when(incidentRepository.findById(5L)).thenReturn(Optional.of(incident));
-        when(commentRepository.save(any(IncidentComment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(incidentDao.findById(5L)).thenReturn(Optional.of(incident));
+        when(commentDao.save(any(IncidentComment.class))).thenAnswer(invocation -> invocation.getArgument(0));
         ArgumentCaptor<IncidentComment> saved = ArgumentCaptor.forClass(IncidentComment.class);
 
         service("servicenow").addComment(5L, new AddCommentRequest(CommentType.WORK_NOTE, "Replacing the cable"), engineer);
         service("local").addComment(5L, new AddCommentRequest(CommentType.WORK_NOTE, "Second note"), engineer);
 
-        verify(commentRepository, org.mockito.Mockito.times(2)).save(saved.capture());
+        verify(commentDao, org.mockito.Mockito.times(2)).save(saved.capture());
         assertEquals(SyncStatus.PENDING, saved.getAllValues().get(0).getSyncStatus());
         assertEquals(SyncStatus.LOCAL_ONLY, saved.getAllValues().get(1).getSyncStatus());
     }

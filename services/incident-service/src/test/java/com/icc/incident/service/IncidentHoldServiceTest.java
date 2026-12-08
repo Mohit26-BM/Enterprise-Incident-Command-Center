@@ -23,8 +23,8 @@ import com.icc.incident.entity.IncidentComment;
 import com.icc.incident.entity.IncidentState;
 import com.icc.incident.itsm.ItsmSettings;
 import com.icc.incident.mapper.IncidentMapper;
-import com.icc.incident.repository.IncidentCommentRepository;
-import com.icc.incident.repository.IncidentRepository;
+import com.icc.incident.dao.IncidentCommentDao;
+import com.icc.incident.dao.IncidentDao;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -53,9 +53,9 @@ import static org.mockito.Mockito.when;
 class IncidentHoldServiceTest {
 
     @Mock
-    private IncidentRepository incidentRepository;
+    private IncidentDao incidentDao;
     @Mock
-    private IncidentCommentRepository commentRepository;
+    private IncidentCommentDao commentDao;
     @Mock
     private AssignmentClient assignmentClient;
     @Mock
@@ -70,7 +70,7 @@ class IncidentHoldServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new IncidentService(incidentRepository, commentRepository, assignmentClient,
+        service = new IncidentService(incidentDao, commentDao, assignmentClient,
                 new PriorityCalculator(), new IncidentMapper(), auditService, new ItsmSettings("local"));
     }
 
@@ -88,7 +88,7 @@ class IncidentHoldServiceTest {
 
     private Incident given(Long id, IncidentState state) {
         Incident incident = incident(id, state);
-        when(incidentRepository.findById(id)).thenReturn(Optional.of(incident));
+        when(incidentDao.findById(id)).thenReturn(Optional.of(incident));
         return incident;
     }
 
@@ -104,7 +104,7 @@ class IncidentHoldServiceTest {
         assertEquals(HoldReason.AWAITING_VENDOR, response.holdReason());
         // For a reason other than the caller, the comment is an internal work note.
         ArgumentCaptor<IncidentComment> saved = ArgumentCaptor.forClass(IncidentComment.class);
-        verify(commentRepository).save(saved.capture());
+        verify(commentDao).save(saved.capture());
         assertEquals(CommentType.WORK_NOTE, saved.getValue().getType());
         assertEquals("Vendor ticket 77", saved.getValue().getBody());
         verify(auditService).record(eq(3L), eq("INCIDENT_HELD"), eq("INCIDENT"), eq(5L), anyString());
@@ -116,7 +116,7 @@ class IncidentHoldServiceTest {
 
         service.hold(5L, new HoldRequest(HoldReason.AWAITING_CHANGE, null), engineer);
 
-        verify(commentRepository, never()).save(any());
+        verify(commentDao, never()).save(any());
     }
 
     @Test
@@ -130,7 +130,7 @@ class IncidentHoldServiceTest {
         service.hold(5L, new HoldRequest(HoldReason.AWAITING_CALLER, "Please send a screenshot"), engineer);
 
         ArgumentCaptor<IncidentComment> saved = ArgumentCaptor.forClass(IncidentComment.class);
-        verify(commentRepository).save(saved.capture());
+        verify(commentDao).save(saved.capture());
         assertEquals(CommentType.COMMENT, saved.getValue().getType());
     }
 
@@ -229,7 +229,7 @@ class IncidentHoldServiceTest {
     @Test
     void create_storesAValidSubcategory_inItsOfficialSpelling() {
         when(assignmentClient.resolve("Network")).thenReturn(new ResolveResponse(2L));
-        when(incidentRepository.save(any(Incident.class))).thenAnswer(invocation -> {
+        when(incidentDao.save(any(Incident.class))).thenAnswer(invocation -> {
             Incident saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 12L);
             return saved;
@@ -248,7 +248,7 @@ class IncidentHoldServiceTest {
         assertThrows(BadRequestException.class, () -> service.create(
                 new CreateIncidentRequest("x", "y", "Network", "Oracle", 2, 2), employee));
 
-        verify(incidentRepository, never()).save(any());
+        verify(incidentDao, never()).save(any());
     }
 
     @Test
@@ -301,7 +301,7 @@ class IncidentHoldServiceTest {
 
         assertEquals(IncidentState.IN_PROGRESS, incident.getState());
         assertNull(incident.getHoldReason());
-        verify(commentRepository).save(any());
+        verify(commentDao).save(any());
     }
 
     @Test
@@ -311,7 +311,7 @@ class IncidentHoldServiceTest {
         service.problemClosed(5L, new ProblemClosedRequest("PRB0000003", null), admin);
 
         assertEquals(IncidentState.IN_PROGRESS, incident.getState());
-        verify(commentRepository, never()).save(any());
+        verify(commentDao, never()).save(any());
     }
 
     @Test
@@ -321,6 +321,6 @@ class IncidentHoldServiceTest {
         service.problemClosed(5L, new ProblemClosedRequest("PRB0000003", "x"), admin);
 
         assertEquals(IncidentState.CLOSED, incident.getState());
-        verify(commentRepository, never()).save(any());
+        verify(commentDao, never()).save(any());
     }
 }

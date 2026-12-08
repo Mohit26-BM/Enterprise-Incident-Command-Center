@@ -39,8 +39,8 @@ import com.icc.rca.itsm.ProblemStore.NewProblem;
 import com.icc.rca.itsm.ProblemStore.PageResult;
 import com.icc.rca.itsm.ProblemStore.ProblemEdit;
 import com.icc.rca.mapper.ProblemMapper;
-import com.icc.rca.repository.CorrectiveActionRepository;
-import com.icc.rca.repository.ProblemIncidentRepository;
+import com.icc.rca.dao.CorrectiveActionDao;
+import com.icc.rca.dao.ProblemIncidentDao;
 import com.icc.servicenow.ServiceNowException;
 import feign.FeignException;
 import org.slf4j.Logger;
@@ -85,8 +85,8 @@ public class ProblemService {
     private final ProblemPeople people;
     private static final Logger log = LoggerFactory.getLogger(ProblemService.class);
 
-    private final CorrectiveActionRepository actionRepository;
-    private final ProblemIncidentRepository linkRepository;
+    private final CorrectiveActionDao actionDao;
+    private final ProblemIncidentDao linkDao;
     private final IncidentClient incidentClient;
     private final MajorIncidentClient majorIncidentClient;
     private final ProblemMapper mapper;
@@ -96,14 +96,14 @@ public class ProblemService {
     private final RememberedValue<Map<ProblemStatus, Long>> counts;
 
     public ProblemService(ProblemStore store, ProblemRefService refs, ProblemPeople people,
-                                    CorrectiveActionRepository actionRepository,
-                                    ProblemIncidentRepository linkRepository, IncidentClient incidentClient, MajorIncidentClient majorIncidentClient,
+                                    CorrectiveActionDao actionDao,
+                                    ProblemIncidentDao linkDao, IncidentClient incidentClient, MajorIncidentClient majorIncidentClient,
                                     ProblemMapper mapper, AuditService auditService) {
         this.store = store;
         this.refs = refs;
         this.people = people;
-        this.actionRepository = actionRepository;
-        this.linkRepository = linkRepository;
+        this.actionDao = actionDao;
+        this.linkDao = linkDao;
         this.incidentClient = incidentClient;
         this.majorIncidentClient = majorIncidentClient;
         this.mapper = mapper;
@@ -136,7 +136,7 @@ public class ProblemService {
         ProblemRef ref = refs.forRecord(record);
         ref.setMajorIncidentId(request.majorIncidentId());
         refs.save(ref);
-        incidentIds.forEach(incidentId -> linkRepository.save(new ProblemIncident(ref.getId(), incidentId)));
+        incidentIds.forEach(incidentId -> linkDao.save(new ProblemIncident(ref.getId(), incidentId)));
 
         auditService.record(caller.userId(), "PROBLEM_CREATED", "PROBLEM", ref.getId(),
                 "Covers " + incidentIds.size() + " incident(s), priority " + record.priority());
@@ -163,11 +163,11 @@ public class ProblemService {
 
     public ProblemDetailResponse get(Long id) {
         Held held = current(id);
-        List<Long> incidentIds = linkRepository.findByKeyProblemId(id).stream()
+        List<Long> incidentIds = linkDao.findByKeyProblemId(id).stream()
                 .map(link -> link.getKey().incidentId())
                 .sorted()
                 .toList();
-        List<ActionResponse> actions = actionRepository.findByProblemIdOrderByIdAsc(id).stream().map(mapper::toAction).toList();
+        List<ActionResponse> actions = actionDao.findByProblemIdOrderByIdAsc(id).stream().map(mapper::toAction).toList();
         return new ProblemDetailResponse(respond(held, true), incidentIds, actions);
     }
 
@@ -270,10 +270,10 @@ public class ProblemService {
 
         // The incidents linked here are linked to the original too (a duplicate does not tell its incidents: they now wait on the original).
         Set<Long> already = new HashSet<>();
-        linkRepository.findByKeyProblemId(original.ref().getId()).forEach(link -> already.add(link.getKey().incidentId()));
-        for (ProblemIncident link : linkRepository.findByKeyProblemId(id)) {
+        linkDao.findByKeyProblemId(original.ref().getId()).forEach(link -> already.add(link.getKey().incidentId()));
+        for (ProblemIncident link : linkDao.findByKeyProblemId(id)) {
             if (!already.contains(link.getKey().incidentId())) {
-                linkRepository.save(new ProblemIncident(original.ref().getId(), link.getKey().incidentId()));
+                linkDao.save(new ProblemIncident(original.ref().getId(), link.getKey().incidentId()));
             }
         }
         return response;
@@ -301,7 +301,7 @@ public class ProblemService {
         if (held.record().status() == ProblemStatus.CLOSED) {
             throw new ConflictException("Problem " + held.record().number() + " is CLOSED. No more actions can be added");
         }
-        CorrectiveAction action = actionRepository.save(new CorrectiveAction(id,
+        CorrectiveAction action = actionDao.save(new CorrectiveAction(id,
                 request.description().trim(), request.ownerId(), request.dueDate()));
 
         auditService.record(caller.userId(), "ACTION_ADDED", "PROBLEM", id, "Owner " + request.ownerId() + ", due " + request.dueDate());
@@ -311,7 +311,7 @@ public class ProblemService {
     @Transactional
     public ActionResponse updateAction(Long problemId, Long actionId, ActionStatus status, JwtClaims caller) {
         refs.byId(problemId);
-        CorrectiveAction action = actionRepository.findById(actionId)
+        CorrectiveAction action = actionDao.findById(actionId)
                 .filter(found -> found.getProblemId().equals(problemId))
                 .orElseThrow(() -> new NotFoundException("Corrective action", actionId));
         action.setStatus(status);
@@ -335,7 +335,7 @@ public class ProblemService {
                 }
             }
         }
-        return new ProblemStatsResponse(total, open, actionRepository.countByStatus(ActionStatus.OPEN), byStatus);
+        return new ProblemStatsResponse(total, open, actionDao.countByStatus(ActionStatus.OPEN), byStatus);
     }
 
     // ---- helpers ----
@@ -375,7 +375,7 @@ public class ProblemService {
         ProblemClosedBody body = new ProblemClosedBody(record.number(), notes);
         int told = 0;
         int failed = 0;
-        for (ProblemIncident link : linkRepository.findByKeyProblemId(ref.getId())) {
+        for (ProblemIncident link : linkDao.findByKeyProblemId(ref.getId())) {
             try {
                 incidentClient.problemClosed(link.getKey().incidentId(), body);
                 told++;
@@ -390,10 +390,10 @@ public class ProblemService {
     /** Like ServiceNow's cascade: a closed problem has no open actions left. */
     private int closeOpenActions(Long problemId) {
         int closed = 0;
-        for (CorrectiveAction corrective : actionRepository.findByProblemIdOrderByIdAsc(problemId)) {
+        for (CorrectiveAction corrective : actionDao.findByProblemIdOrderByIdAsc(problemId)) {
             if (corrective.getStatus() == ActionStatus.OPEN) {
                 corrective.setStatus(ActionStatus.DONE);
-                actionRepository.save(corrective);
+                actionDao.save(corrective);
                 closed++;
             }
         }
