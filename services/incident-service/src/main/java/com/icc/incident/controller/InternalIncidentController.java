@@ -29,13 +29,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/internal/incidents")
 public class InternalIncidentController {
 
-    // D50: the other services call these with the caller's token, so the roles of the people who start those calls are listed. ADMIN is removed at R5.
+    // D50: the other services call these with the caller's token, so the roles of the people who start those calls are listed. The admin only reads (R5).
     /** Read an incident: engineers, and the managers whose own service asks (major incident manager, problem manager). */
     private static final String READ = "hasAnyRole('SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'PROBLEM_MANAGER', 'ADMIN')";
     /** A problem ended (the RCA service tells the incidents on hold). */
-    private static final String PROBLEM_ENDED = "hasAnyRole('SUPPORT_ENGINEER', 'PROBLEM_MANAGER', 'ADMIN')";
+    private static final String PROBLEM_ENDED = "hasAnyRole('SUPPORT_ENGINEER', 'PROBLEM_MANAGER')";
     /** The major incident moved (the Major Incident service moves the incident). */
-    private static final String MAJOR_MOVED = "hasAnyRole('SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'ADMIN')";
+    private static final String MAJOR_MOVED = "hasAnyRole('SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER')";
 
     private final IncidentApi incidentService;
     private final IncidentStatsApi statsService;

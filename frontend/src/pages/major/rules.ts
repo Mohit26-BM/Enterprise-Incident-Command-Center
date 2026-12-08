@@ -20,11 +20,11 @@ export const MAJOR_STATUS_LABEL: Record<MajorStatus, string> = {
 /** The one status this one may move to, or null when it is the last. */
 export const nextStatus = (status: MajorStatus): MajorStatus | null => MAJOR_STATUSES[MAJOR_STATUSES.indexOf(status) + 1] ?? null;
 
-/** Only major incident managers and admins move a major incident to another status (D50). Engineers raise it and add updates. */
-export const canManageMajor = (user: AuthUser) => hasRole(user, 'MAJOR_INCIDENT_MANAGER', 'ADMIN');
+/** Only major incident managers move a major incident to another status (D50, R5). Engineers raise it and add updates; the admin only reads. */
+export const canManageMajor = (user: AuthUser) => hasRole(user, 'MAJOR_INCIDENT_MANAGER');
 
-/** Engineers, major incident managers and admins escalate an incident and post updates. Problem managers only read. */
-export const canPostUpdate = (user: AuthUser) => hasRole(user, 'SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'ADMIN');
+/** Engineers and major incident managers escalate an incident and post updates. Problem managers and the admin only read. */
+export const canPostUpdate = (user: AuthUser) => hasRole(user, 'SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER');
 
 /** No updates after CLOSED. */
 export const canAddUpdate = (status: MajorStatus) => status !== 'CLOSED';

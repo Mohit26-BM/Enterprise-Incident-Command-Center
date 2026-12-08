@@ -76,7 +76,7 @@ export default function App() {
         <Route
           path="/problems/new"
           element={
-            <RequireRole roles={['SUPPORT_ENGINEER', 'PROBLEM_MANAGER', 'ADMIN']}>
+            <RequireRole roles={['SUPPORT_ENGINEER', 'PROBLEM_MANAGER']}>
               <ProblemNewPage />
             </RequireRole>
           }

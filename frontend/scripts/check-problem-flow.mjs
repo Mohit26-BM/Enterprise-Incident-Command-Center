@@ -12,7 +12,7 @@ const title = (what) => `[e2e] ${tag} ${what}`;
 
 const employee1 = await apiLogin('ananya@icc.com');
 const netEngineer = await apiLogin('sai@icc.com');
-const admin = await apiLogin('mohit@icc.com');
+const admin = await apiLogin('neha@icc.com');   // D50: the problem manager runs the problems; the admin only reads them
 const makeIncident = async (what, impact, urgency) =>
   (await api('POST', '/api/incidents', { token: employee1, body: { shortDescription: title(what), description: 'Created by the browser check.', category: 'Network', impact, urgency } })).body;
 /** A problem made through the API, moved to Assess (the assignee is the network engineer, user 3). */
@@ -117,7 +117,7 @@ try {
   await b.logout();
 
   // ================================================================== admin: problem A through the six steps
-  await b.loginAs('mohit@icc.com');
+  await b.loginAs('neha@icc.com');
   await openProblem(problemA);
   await waitChip('New');
   b.check('New: only Assess (and Edit) are offered, no other step', (await b.hasButton('Assess')) && (await b.hasButton('Edit')) && !(await b.hasButton('Confirm')) && !(await b.hasButton('Fix')) && !(await b.hasButton('Cancel')));

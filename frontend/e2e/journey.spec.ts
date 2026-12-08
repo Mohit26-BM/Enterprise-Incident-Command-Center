@@ -4,7 +4,7 @@ import { choose, loginAs, logout, tag } from './helpers';
 /**
  * The demo story from DEMO-SCRIPT.md, told through the real screens, one person after another:
  * an employee reports a network outage, a network engineer takes it, escalates it to a major incident and runs it,
- * then an administrator takes the problem through its six steps (assess, confirm, fix, resolve, complete). At the end the dashboard shows the numbers.
+ * then the problem manager takes the problem through its six steps (assess, confirm, fix, resolve, complete). At the end the dashboard shows the numbers.
  *
  * The tests run in order and share one incident. Everything they create starts with "[e2e-pw]".
  */
@@ -88,6 +88,13 @@ test('the major incident is run through its timeline and status steps', async ({
   await page.getByRole('button', { name: 'Post update' }).click();
   await expect(page.getByText('Spare router on site.')).toBeVisible();
 
+  // An engineer posts updates but is offered no status step: the manager moves the status (D50).
+  await expect(page.getByRole('button', { name: /^Move to/ })).toHaveCount(0);
+  await logout(page);
+
+  await loginAs(page, 'kavya@icc.com');
+  await page.goto(majorUrl);
+
   // Only the next step is offered.
   await expect(page.getByRole('button', { name: 'Move to Closed' })).toHaveCount(0);
 
@@ -114,8 +121,8 @@ test('the major incident is run through its timeline and status steps', async ({
   await logout(page);
 });
 
-test('the administrator takes the problem through assess, confirm, fix, resolve and complete', async ({ page }) => {
-  await loginAs(page, 'mohit@icc.com');
+test('the problem manager takes the problem through assess, confirm, fix, resolve and complete', async ({ page }) => {
+  await loginAs(page, 'neha@icc.com');
   await page.goto(problemUrl);
 
   // New: only Assess. It needs an assignee.

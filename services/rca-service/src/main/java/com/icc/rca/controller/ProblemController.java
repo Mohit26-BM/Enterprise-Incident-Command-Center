@@ -37,13 +37,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/problems")
 public class ProblemController {
 
-    // D50: who may do what with problems. The ADMIN in READ, CREATE and MANAGE stays until step R5, then it is removed.
+    // D50: who may do what with problems. The admin only READS them (oversight) since R5; creating and running them is for the roles below.
     /** See problems: the people who work them and the major incident managers (the war room links to a problem). */
     static final String READ = "hasAnyRole('SUPPORT_ENGINEER', 'PROBLEM_MANAGER', 'MAJOR_INCIDENT_MANAGER', 'ADMIN')";
     /** Report a problem. */
-    static final String CREATE = "hasAnyRole('SUPPORT_ENGINEER', 'PROBLEM_MANAGER', 'ADMIN')";
+    static final String CREATE = "hasAnyRole('SUPPORT_ENGINEER', 'PROBLEM_MANAGER')";
     /** Run a problem: root cause, actions, every state change. */
-    static final String MANAGE = "hasAnyRole('PROBLEM_MANAGER', 'ADMIN')";
+    static final String MANAGE = "hasRole('PROBLEM_MANAGER')";
     /** The audit list is for administrators only. */
     private static final String ADMIN = "hasRole('ADMIN')";
 

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 /**
  * Who may call the internal incident endpoints (D50). The Major Incident and RCA services call them with the user's own token,
  * so a manager must be allowed here or their screen fails with 403. It reads the @PreAuthorize of every method.
- * The ADMIN in these rules is removed in step R5; this test is then changed too.
+ * The admin only reads (R5).
  */
 class InternalIncidentSecurityTest {
 
@@ -54,12 +54,12 @@ class InternalIncidentSecurityTest {
 
     @Test
     void tellingIncidentsThatAProblemEnded_isForTheProblemSide() {
-        assertEquals(Set.of("ADMIN", "PROBLEM_MANAGER", "SUPPORT_ENGINEER"), rolesOf(InternalIncidentController.class, "problemClosed"));
+        assertEquals(Set.of("PROBLEM_MANAGER", "SUPPORT_ENGINEER"), rolesOf(InternalIncidentController.class, "problemClosed"));
     }
 
     @Test
     void movingAnIncidentWithItsMajorIncident_isForTheMajorIncidentSide() {
-        Set<String> major = Set.of("ADMIN", "MAJOR_INCIDENT_MANAGER", "SUPPORT_ENGINEER");
+        Set<String> major = Set.of("MAJOR_INCIDENT_MANAGER", "SUPPORT_ENGINEER");
         assertEquals(major, rolesOf(InternalIncidentController.class, "majorMove"));
         assertEquals(major, rolesOf(InternalIncidentController.class, "linkMajorIncident"));
     }

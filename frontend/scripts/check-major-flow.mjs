@@ -11,6 +11,7 @@ const title = (what) => `[e2e] ${tag} ${what}`;
 
 const employee1 = await apiLogin('ananya@icc.com');
 const netEngineer = await apiLogin('sai@icc.com');
+const manager = await apiLogin('kavya@icc.com');   // D50: only a major incident manager moves the status
 const make = async (what, impact, urgency) =>
   (await api('POST', '/api/incidents', { token: employee1, body: { shortDescription: title(what), description: 'Created by the browser check.', category: 'Network', impact, urgency } })).body;
 const mainIncident = await make('router down (priority 1)', 1, 1);
@@ -71,7 +72,13 @@ try {
   await waitText('Spare router on site ' + tag);
   b.check('timeline: a posted update appears above the older entries (newest first)', await order('Spare router on site ' + tag, 'Major incident declared for'));
 
-  b.check('status: only the next step is offered (Mitigating), not Resolved or Closed', (await b.hasButton('Move to Mitigating')) && !(await b.hasButton('Move to Resolved')) && !(await b.hasButton('Move to Closed')));
+  b.check('an engineer can post updates but is not offered any status step (D50)', !(await b.hasButton('Move to Mitigating')) && !(await b.hasButton('Move to Resolved')) && !(await b.hasButton('Move to Closed')) && (await b.hasButton('Post update')));
+  await b.logout();
+
+  // ================================================================== the major incident manager moves the status
+  await b.loginAs('kavya@icc.com');
+  await openMajor(majorId);
+  b.check('status: the manager is offered only the next step (Mitigating), not Resolved or Closed', (await b.hasButton('Move to Mitigating')) && !(await b.hasButton('Move to Resolved')) && !(await b.hasButton('Move to Closed')));
   await b.clickButton('Move to Mitigating');
   await waitText('Status changed from DECLARED to MITIGATING');
   // the timeline line is written just before the incident moves, so the status itself may arrive a moment later
@@ -85,21 +92,23 @@ try {
   await b.setField('Add an update', 'Standby switch carries the traffic ' + tag);
   await b.clickButton('Post update');
   await waitText('Standby switch carries the traffic ' + tag);
+  b.check('another engineer (the commander) can post updates but has no status step', (await b.chips()).includes('Mitigating') && (await has('Sachin Suryavanshi')) && !(await b.hasButton('Move to Resolved')));
+  await b.logout();
+
+  // ================================================================== the manager resolves it, then closes it
+  await b.loginAs('kavya@icc.com');
+  await openMajor(majorId);
   await b.clickButton('Move to Resolved');
   await b.waitFor('!!document.querySelector("[role=dialog]")', 'resolve dialog');
   await b.setField('Resolution notes', 'Switch replaced ' + tag);
   await b.clickDialogButton('Resolve');
   await waitText('Status changed from MITIGATING to RESOLVED');
   await b.waitFor(`[...document.querySelectorAll('button')].some(e=>e.textContent.trim()==='Move to Closed')`, 'the next step');
-  b.check('another engineer (the commander) can post updates and move the status', (await b.chips()).includes('Resolved') && (await has('Sachin Suryavanshi')));
-  await b.logout();
-
-  // ================================================================== admin closes it
-  await b.loginAs('mohit@icc.com');
+  b.check('the manager moves it to Resolved', (await b.chips()).includes('Resolved'));
   await b.go('/major-incidents');
   await b.waitFor('document.querySelector("h1")?.textContent==="Major incidents"', 'list title');
   await b.waitFor(`[...document.querySelectorAll('tbody tr')].some(r=>r.textContent.includes('router down'))`, 'the major incident in the list');
-  b.check('admin: sees the major incident in the list with commander and status', (await b.js(`[...document.querySelectorAll('tbody tr')].map(r=>r.textContent)`)).some((r) => r.includes('router down') && r.includes('Sachin Suryavanshi') && r.includes('Resolved')));
+  b.check('manager: sees the major incident in the list with commander and status', (await b.js(`[...document.querySelectorAll('tbody tr')].map(r=>r.textContent)`)).some((r) => r.includes('router down') && r.includes('Sachin Suryavanshi') && r.includes('Resolved')));
   await openMajor(majorId);
   await b.clickButton('Move to Closed');
   await waitText('This major incident is closed.');
@@ -119,7 +128,7 @@ try {
   await b.logout();
 
   // ================================================================== the server's own 409 messages
-  await b.loginAs('sai@icc.com');
+  await b.loginAs('sai@icc.com');   // the engineer who escalates
   await openIncident(staleIncident.id);
   await b.waitFor(`[...document.querySelectorAll('button')].some(e=>e.textContent.trim()==='Escalate to major incident')`, 'Escalate button');
   const taken = await api('POST', '/api/major-incidents', { token: netEngineer, body: { incidentId: staleIncident.id, summary: 'declared elsewhere', impactSummary: 'x' } });
@@ -133,10 +142,14 @@ try {
   await b.shot('f3-declare-conflict');
   await b.clickDialogButton('Cancel');
 
+  await b.logout();
+  await b.loginAs('kavya@icc.com');   // only a manager has status steps
   await openMajor(taken.body.id);
   await b.waitFor(`[...document.querySelectorAll('button')].some(e=>e.textContent.trim()==='Move to Mitigating')`, 'move button');
-  await api('PATCH', `/api/major-incidents/${taken.body.id}/status`, { token: netEngineer, body: { status: 'MITIGATING' } });
-  const refused = await api('PATCH', `/api/major-incidents/${taken.body.id}/status`, { token: netEngineer, body: { status: 'MITIGATING' } });
+  const byEngineer = await api('PATCH', `/api/major-incidents/${taken.body.id}/status`, { token: netEngineer, body: { status: 'MITIGATING' } });
+  await api('PATCH', `/api/major-incidents/${taken.body.id}/status`, { token: manager, body: { status: 'MITIGATING' } });
+  const refused = await api('PATCH', `/api/major-incidents/${taken.body.id}/status`, { token: manager, body: { status: 'MITIGATING' } });
+  b.check('an engineer asking the server to move the status is refused (403, D50)', byEngineer.status === 403, String(byEngineer.status));
   // The open page follows the change by itself (live feed), so it cannot stay out of date; a repeated step is still refused by the server.
   await b.waitFor(`[...document.querySelectorAll('button')].some(e=>e.textContent.trim()==='Move to Resolved')`, 'the page following the change', 45000);
   b.check('status moved by somebody else: the open page follows by itself, and the server refuses the same step again (409)', refused.status === 409 && !(await b.hasButton('Move to Mitigating')), refused.body.message);

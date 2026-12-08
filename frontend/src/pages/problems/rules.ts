@@ -44,11 +44,11 @@ export const FORWARD_STEPS: ProblemStep[] = ['ASSESS', 'CONFIRM', 'FIX', 'RESOLV
 
 export const ACTION_STATUS_LABEL: Record<ActionStatus, string> = { OPEN: 'Open', DONE: 'Done' };
 
-/** Engineers, problem managers and admins can create problems (D50). Major incident managers only read them. */
-export const canCreateProblem = (user: AuthUser) => hasRole(user, 'SUPPORT_ENGINEER', 'PROBLEM_MANAGER', 'ADMIN');
+/** Engineers and problem managers can create problems (D50, R5). Major incident managers and the admin only read them. */
+export const canCreateProblem = (user: AuthUser) => hasRole(user, 'SUPPORT_ENGINEER', 'PROBLEM_MANAGER');
 
-/** Only a problem manager (or an admin) moves a problem, edits it and manages the actions (D50). */
-export const canRunProblems = (user: AuthUser) => hasRole(user, 'PROBLEM_MANAGER', 'ADMIN');
+/** Only a problem manager moves a problem, edits it and manages the actions (D50, R5). The admin only reads. */
+export const canRunProblems = (user: AuthUser) => hasRole(user, 'PROBLEM_MANAGER');
 
 /** The steps this user may press now: the server's list, for a problem manager only. */
 export const stepsFor = (user: AuthUser, problem: Problem): ProblemStep[] => (canRunProblems(user) ? problem.availableActions : []);

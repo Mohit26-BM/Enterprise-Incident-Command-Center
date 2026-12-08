@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * Who may call each major incident endpoint (D50). It reads the @PreAuthorize of every method, so an endpoint without a rule,
- * or a rule that gives too much, fails here. The ADMIN in these rules is removed in step R5; this test is then changed too.
+ * or a rule that gives too much, fails here. The admin only reads major incidents (R5).
  */
 class MajorIncidentControllerSecurityTest {
 
@@ -46,12 +46,12 @@ class MajorIncidentControllerSecurityTest {
 
     @Test
     void theManager_runsTheMajorIncident_engineersDoNotChangeItsStatus() {
-        assertEquals(Set.of("ADMIN", "MAJOR_INCIDENT_MANAGER"), rolesOf(MajorIncidentController.class, "changeStatus"));
+        assertEquals(Set.of("MAJOR_INCIDENT_MANAGER"), rolesOf(MajorIncidentController.class, "changeStatus"));
     }
 
     @Test
     void engineersAndManagers_mayDeclareAndPostUpdates() {
-        Set<String> both = Set.of("ADMIN", "MAJOR_INCIDENT_MANAGER", "SUPPORT_ENGINEER");
+        Set<String> both = Set.of("MAJOR_INCIDENT_MANAGER", "SUPPORT_ENGINEER");
         assertEquals(both, rolesOf(MajorIncidentController.class, "declare"));
         assertEquals(both, rolesOf(MajorIncidentController.class, "addTimelineEntry"));
     }

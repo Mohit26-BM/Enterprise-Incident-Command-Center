@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * Who may call each problem endpoint (D50). It reads the @PreAuthorize of every method, so a new endpoint without a rule,
- * or a rule that gives too much, fails here. The ADMIN in READ, CREATE and MANAGE is removed in step R5; this test is then changed too.
+ * or a rule that gives too much, fails here. The admin only reads problems (R5).
  */
 class ProblemControllerSecurityTest {
 
@@ -42,10 +42,10 @@ class ProblemControllerSecurityTest {
     }
 
     @Test
-    void theWorkflow_isForTheProblemManager_notForEngineersOrEmployees() {
+    void theWorkflow_isForTheProblemManagerOnly_notEngineersEmployeesOrTheAdmin() {
         for (String name : new String[] {"update", "addAction", "updateAction", "assess", "confirm", "fix", "resolve",
                 "complete", "acceptRisk", "markDuplicate", "cancel", "reAnalyze"}) {
-            assertEquals(Set.of("ADMIN", "PROBLEM_MANAGER"), rolesOf(name), name);
+            assertEquals(Set.of("PROBLEM_MANAGER"), rolesOf(name), name);
         }
     }
 
@@ -58,7 +58,7 @@ class ProblemControllerSecurityTest {
 
     @Test
     void reporting_aProblem_isForEngineersAndProblemManagers_notForMajorIncidentManagersAlone() {
-        assertEquals(Set.of("ADMIN", "PROBLEM_MANAGER", "SUPPORT_ENGINEER"), rolesOf("create"));
+        assertEquals(Set.of("PROBLEM_MANAGER", "SUPPORT_ENGINEER"), rolesOf("create"));
     }
 
     @Test

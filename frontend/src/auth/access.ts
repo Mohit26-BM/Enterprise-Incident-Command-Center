@@ -78,7 +78,7 @@ const MENU: Record<Role, NavItem[]> = {
     { path: '/dashboard', label: 'Dashboard', ready: true },
     { path: '/incidents', label: 'All incidents', ready: true },
     { path: '/major-incidents', label: 'Major incidents', ready: true },
-    { path: '/problems', label: 'Problems and RCA', ready: true },
+    { path: '/problems', label: 'Problems', ready: true },
     { path: '/admin/rules', label: 'Assignment rules', ready: true },
     { path: '/admin/audit', label: 'Audit trails', ready: true },
   ],
@@ -131,7 +131,7 @@ export const ROLE_ABILITIES: Record<Role, string[]> = {
     'Record the root cause (RCA) and the corrective actions',
     'See the dashboard',
   ],
-  ADMIN: ['See the dashboard and the audit trails', 'Change the assignment rules', 'Everything the managers can do, until the roles are fully split'],
+  ADMIN: ['See the dashboard and the audit trails', 'Change the assignment rules', 'Read incidents, major incidents and problems (the managers run them)'],
 };
 
 /** The abilities of all the person's roles, each once. */

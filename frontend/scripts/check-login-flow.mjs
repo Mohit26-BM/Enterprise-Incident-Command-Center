@@ -21,7 +21,7 @@ try {
   const roles = [
     { user: 'ananya@icc.com', name: 'Ananya Iyer', role: 'Employee', team: 'No team', menu: ['Home', 'My incidents', 'Report an incident'], forbidden: '/admin/rules' },
     { user: 'sai@icc.com', name: 'Sai Vivek', role: 'Support engineer', team: 'Network', menu: ['Home', 'Incident queue', 'Major incidents', 'Problems'], forbidden: '/dashboard' },
-    { user: 'mohit@icc.com', name: 'Mohit Bali', role: 'Administrator', team: 'No team', menu: ['Home', 'Dashboard', 'All incidents', 'Major incidents', 'Problems and RCA', 'Assignment rules', 'Audit trails'], forbidden: null },
+    { user: 'mohit@icc.com', name: 'Mohit Bali', role: 'Administrator', team: 'No team', menu: ['Home', 'Dashboard', 'All incidents', 'Major incidents', 'Problems', 'Assignment rules', 'Audit trails'], forbidden: null },
   ];
   for (const r of roles) {
     await b.go('/login');
