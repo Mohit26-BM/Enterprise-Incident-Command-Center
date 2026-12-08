@@ -21,13 +21,13 @@ public class InternalMajorIncidentController {
     }
 
     @GetMapping("/stats")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MAJOR_INCIDENT_MANAGER', 'PROBLEM_MANAGER')")
     public MajorIncidentStatsResponse stats() {
         return service.stats();
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SUPPORT_ENGINEER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'PROBLEM_MANAGER', 'ADMIN')")
     public InternalMajorIncidentResponse get(@PathVariable Long id) {
         return service.getInternal(id);
     }

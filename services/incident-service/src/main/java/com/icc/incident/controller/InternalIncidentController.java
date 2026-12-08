@@ -29,7 +29,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/internal/incidents")
 public class InternalIncidentController {
 
-    private static final String ENGINEER_OR_ADMIN = "hasAnyRole('SUPPORT_ENGINEER', 'ADMIN')";
+    // D50: the other services call these with the caller's token, so the roles of the people who start those calls are listed. ADMIN is removed at R5.
+    /** Read an incident: engineers, and the managers whose own service asks (major incident manager, problem manager). */
+    private static final String READ = "hasAnyRole('SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'PROBLEM_MANAGER', 'ADMIN')";
+    /** A problem ended (the RCA service tells the incidents on hold). */
+    private static final String PROBLEM_ENDED = "hasAnyRole('SUPPORT_ENGINEER', 'PROBLEM_MANAGER', 'ADMIN')";
+    /** The major incident moved (the Major Incident service moves the incident). */
+    private static final String MAJOR_MOVED = "hasAnyRole('SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'ADMIN')";
 
     private final IncidentApi incidentService;
     private final IncidentStatsApi statsService;
@@ -40,20 +46,20 @@ public class InternalIncidentController {
     }
 
     @GetMapping("/stats")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MAJOR_INCIDENT_MANAGER', 'PROBLEM_MANAGER')")
     public IncidentStatsResponse stats(@RequestParam(defaultValue = "7") @Min(1) @Max(90) int days) {
         return statsService.stats(days);
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize(ENGINEER_OR_ADMIN)
+    @PreAuthorize(READ)
     public InternalIncidentResponse get(@PathVariable Long id) {
         return incidentService.getInternal(id);
     }
 
     /** The RCA service calls this for each incident of a problem it has just closed (D32). */
     @PostMapping("/{id}/problem-closed")
-    @PreAuthorize(ENGINEER_OR_ADMIN)
+    @PreAuthorize(PROBLEM_ENDED)
     public InternalIncidentResponse problemClosed(@PathVariable Long id, @Valid @RequestBody ProblemClosedRequest request,
                                                   @AuthenticationPrincipal JwtClaims caller) {
         return incidentService.problemClosed(id, request, caller);
@@ -61,14 +67,14 @@ public class InternalIncidentController {
 
     /** The Major Incident service asks the incident to follow the status of its major incident (D48). */
     @PostMapping("/{id}/major-move")
-    @PreAuthorize(ENGINEER_OR_ADMIN)
+    @PreAuthorize(MAJOR_MOVED)
     public InternalIncidentResponse majorMove(@PathVariable Long id, @Valid @RequestBody MajorIncidentMoveRequest request,
                                               @AuthenticationPrincipal JwtClaims caller) {
         return incidentService.moveForMajorIncident(id, request, caller);
     }
 
     @PutMapping("/{id}/major-incident-link")
-    @PreAuthorize(ENGINEER_OR_ADMIN)
+    @PreAuthorize(MAJOR_MOVED)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void linkMajorIncident(@PathVariable Long id, @Valid @RequestBody MajorIncidentLinkRequest request,
                                   @AuthenticationPrincipal JwtClaims caller) {

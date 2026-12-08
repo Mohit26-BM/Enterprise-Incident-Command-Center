@@ -29,8 +29,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/major-incidents")
-@PreAuthorize("hasAnyRole('SUPPORT_ENGINEER', 'ADMIN')")
 public class MajorIncidentController {
+
+    // D50: who may do what with major incidents. The ADMIN in these four stays until step R5, then it is removed.
+    /** See major incidents: the teams, the managers, the problem managers (a problem links to one) and the admin. */
+    static final String READ = "hasAnyRole('SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'PROBLEM_MANAGER', 'ADMIN')";
+    /** Declare (escalate) a major incident: an engineer raises it, a manager can too. */
+    static final String DECLARE = "hasAnyRole('SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'ADMIN')";
+    /** Post a timeline update: the people working the incident and the manager. */
+    static final String TIMELINE = "hasAnyRole('SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'ADMIN')";
+    /** Move it to another status: the manager runs the major incident. */
+    static final String MANAGE = "hasAnyRole('MAJOR_INCIDENT_MANAGER', 'ADMIN')";
 
     private final MajorIncidentService service;
     private final AuditService auditService;
@@ -41,6 +50,7 @@ public class MajorIncidentController {
     }
 
     @PostMapping
+    @PreAuthorize(DECLARE)
     @ResponseStatus(HttpStatus.CREATED)
     public MajorIncidentResponse declare(@Valid @RequestBody DeclareMajorIncidentRequest request,
                                          @AuthenticationPrincipal JwtClaims caller) {
@@ -48,6 +58,7 @@ public class MajorIncidentController {
     }
 
     @GetMapping
+    @PreAuthorize(READ)
     public PageResponse<MajorIncidentResponse> list(
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -64,11 +75,13 @@ public class MajorIncidentController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize(READ)
     public MajorIncidentDetailResponse get(@PathVariable Long id) {
         return service.get(id);
     }
 
     @PostMapping("/{id}/timeline")
+    @PreAuthorize(TIMELINE)
     @ResponseStatus(HttpStatus.CREATED)
     public TimelineEntryResponse addTimelineEntry(@PathVariable Long id,
                                                   @Valid @RequestBody AddTimelineEntryRequest request,
@@ -77,6 +90,7 @@ public class MajorIncidentController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize(MANAGE)
     public MajorIncidentResponse changeStatus(@PathVariable Long id,
                                               @Valid @RequestBody ChangeStatusRequest request,
                                               @AuthenticationPrincipal JwtClaims caller) {

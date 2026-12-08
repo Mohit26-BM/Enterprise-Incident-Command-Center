@@ -360,6 +360,15 @@ class IncidentServiceTest {
     }
 
     @Test
+    void reopen_byAMajorIncidentManagerOfAnotherTeam_isForbidden_likeAnEngineer() {   // D50: the main role is not SUPPORT_ENGINEER, the list has it
+        given(incident(5L, IncidentState.RESOLVED));
+        JwtClaims manager = new JwtClaims(9L, "kavya@icc.com", Role.MAJOR_INCIDENT_MANAGER, 3L, null,
+                java.util.List.of(Role.MAJOR_INCIDENT_MANAGER, Role.SUPPORT_ENGINEER));
+
+        assertThrows(ForbiddenException.class, () -> service.reopen(5L, new ReopenRequest("x"), manager));
+    }
+
+    @Test
     void reopen_anOpenOrCancelledIncident_isRefused() {
         for (IncidentState state : new IncidentState[]{IncidentState.NEW, IncidentState.IN_PROGRESS, IncidentState.CLOSED, IncidentState.CANCELLED}) {
             given(incident(5L, state));

@@ -19,7 +19,7 @@ public class InternalProblemController {
     }
 
     @GetMapping("/stats")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MAJOR_INCIDENT_MANAGER', 'PROBLEM_MANAGER')")
     public ProblemStatsResponse stats() {
         return service.stats();
     }

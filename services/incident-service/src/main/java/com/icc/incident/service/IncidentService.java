@@ -308,7 +308,7 @@ public class IncidentService implements IncidentApi {
                     + ". Only a RESOLVED incident can be reopened"
                     + (before == IncidentState.CLOSED ? "; a closed incident is final, report a new one" : ""));
         }
-        if (caller.role() == Role.SUPPORT_ENGINEER && !Objects.equals(incident.getAssignedTeamId(), caller.teamId())) {
+        if (caller.isBoundToTeam() && !Objects.equals(incident.getAssignedTeamId(), caller.teamId())) {
             throw new ForbiddenException("This incident belongs to another team");
         }
         incident.setState(incident.getAssignedToId() == null ? IncidentState.NEW : IncidentState.IN_PROGRESS);

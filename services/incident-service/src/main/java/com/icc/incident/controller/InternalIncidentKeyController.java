@@ -25,7 +25,7 @@ public class InternalIncidentKeyController {
 
     /** The literal path wins over /{id}. Keys are sys_id:number, comma separated. */
     @GetMapping("/ids")
-    @PreAuthorize("hasAnyRole('SUPPORT_ENGINEER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'PROBLEM_MANAGER', 'ADMIN')")
     public List<IncidentKey> ids(@RequestParam("key") List<String> keys) {
         return service.idsOf(keys);
     }

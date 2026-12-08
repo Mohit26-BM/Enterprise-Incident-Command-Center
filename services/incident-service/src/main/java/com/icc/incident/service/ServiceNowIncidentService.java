@@ -303,7 +303,7 @@ public class ServiceNowIncidentService implements IncidentApi {
                     + ". Only a RESOLVED incident can be reopened"
                     + (incident.state() == IncidentState.CLOSED ? "; a closed incident is final, report a new one" : ""));
         }
-        if (caller.role() == Role.SUPPORT_ENGINEER && !sameTeam(incident, caller)) {
+        if (caller.isBoundToTeam() && !sameTeam(incident, caller)) {
             throw new ForbiddenException("This incident belongs to another team");
         }
         boolean nobodyHadIt = incident.assignedToSn() == null;

@@ -26,6 +26,15 @@ public record JwtClaims(Long userId, String username, Role role, Long teamId, St
         this(userId, username, role, teamId, null, null);
     }
 
+    /**
+     * True when the person may act only on the incidents of their own team (D50): they work incidents (SUPPORT_ENGINEER) and are not
+     * an administrator. A major incident manager who is in a team is held to the team like an engineer; before D50 only the role
+     * SUPPORT_ENGINEER was, and a manager with another main role would have slipped past the team check.
+     */
+    public boolean isBoundToTeam() {
+        return role != Role.ADMIN && has(Role.SUPPORT_ENGINEER);
+    }
+
     /** True when the person has at least one of these roles. */
     public boolean has(Role... wanted) {
         for (Role role : wanted) {

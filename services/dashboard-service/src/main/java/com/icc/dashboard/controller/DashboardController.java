@@ -15,7 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/dashboard")
-@PreAuthorize("hasRole('ADMIN')")
+// D50: the dashboard is for the people who run things: the admin and the two managers. The audit lists stay admin only.
+@PreAuthorize("hasAnyRole('ADMIN', 'MAJOR_INCIDENT_MANAGER', 'PROBLEM_MANAGER')")
 public class DashboardController {
 
     private final DashboardService service;
