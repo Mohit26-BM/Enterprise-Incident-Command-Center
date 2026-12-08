@@ -15,7 +15,8 @@
  */
 (function () {
     var PASSWORD = 'Icc@Demo2026';
-    var EMAILS = ['mohit@icc.com', 'priya@icc.com', 'sai@icc.com', 'sachin@icc.com', 'vinod@icc.com', 'ananya@icc.com', 'rohan@icc.com'];
+    var EMAILS = ['mohit@icc.com', 'priya@icc.com', 'sai@icc.com', 'sachin@icc.com', 'vinod@icc.com', 'ananya@icc.com', 'rohan@icc.com',
+              'kavya@icc.com', 'arjun@icc.com', 'neha@icc.com', 'rahul@icc.com', 'meera@icc.com'];   // the last five: D50, run create-role-split-groups.js first
 
     EMAILS.forEach(function (email) {
         var user = new GlideRecord('sys_user');
@@ -32,7 +33,7 @@
         user.user_password.setDisplayValue(PASSWORD);
         user.password_needs_reset = false;
         user.locked_out = false;
-        user.web_service_access_only = false;
+        // (D50) the flag is no longer cleared here: set-icc-users-web-service-only.js owns it, and clearing it broke the REST login of all users until that script ran again.
         var saved = user.update();
 
         var check = new GlideRecord('sys_user');

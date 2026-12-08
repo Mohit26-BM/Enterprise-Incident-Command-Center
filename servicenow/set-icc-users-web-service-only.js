@@ -17,7 +17,8 @@
  */
 (function () {
     var UNDO = false;
-    var EMAILS = ['mohit@icc.com', 'priya@icc.com', 'sai@icc.com', 'sachin@icc.com', 'vinod@icc.com', 'ananya@icc.com', 'rohan@icc.com'];
+    var EMAILS = ['mohit@icc.com', 'priya@icc.com', 'sai@icc.com', 'sachin@icc.com', 'vinod@icc.com', 'ananya@icc.com', 'rohan@icc.com',
+              'kavya@icc.com', 'arjun@icc.com', 'neha@icc.com', 'rahul@icc.com', 'meera@icc.com'];   // the last five: D50, run create-role-split-groups.js first
     var TEST_USERS = ['icc.test.wsao@icc.com', 'icc.test.machine@icc.com'];
 
     // 2. the experiment's users
