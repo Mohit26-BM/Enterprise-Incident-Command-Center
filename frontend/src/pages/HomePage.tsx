@@ -8,7 +8,7 @@ import { StateChip, formatDateTime, timeAgo } from '../components/common';
 import { CheckIcon, InboxIcon, LifebuoyIcon } from '../components/icons';
 import { ACCENT_TINT } from '../theme';
 import { useAuth } from '../auth/AuthContext';
-import { ROLE_ABILITIES, ROLE_LABEL } from '../auth/access';
+import { ROLE_LABEL, abilitiesFor } from '../auth/access';
 
 /** The employee's home: "How can we help?", two big doors (report, follow) and the latest incidents. */
 function EmployeeHome() {
@@ -125,7 +125,7 @@ export function HomePage() {
           What you can do as {ROLE_LABEL[user.role].toLowerCase()}
         </Typography>
         <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-          {ROLE_ABILITIES[user.role].map((ability) => (
+          {abilitiesFor(user).map((ability) => (
             <Box component="li" key={ability} sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start', px: 3, py: 1.5, borderTop: 1, borderColor: 'divider', '&:first-of-type': { borderTop: 0 } }}>
               <Box sx={{ color: 'primary.main', display: 'inline-flex', mt: '2px' }}>
                 <CheckIcon size={18} />

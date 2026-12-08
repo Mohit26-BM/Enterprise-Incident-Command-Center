@@ -26,7 +26,7 @@ import { ErrorAlert, ListSkeleton, PriorityDot, StateChip, changedRowStyle, form
 import { Breadcrumb } from '../../components/record';
 import { PRIORITY_LABEL } from './rules';
 import { STRIP } from '../../theme';
-import { LIST_TITLE, SCOPES, SCOPE_LABEL, STATES, STATE_LABEL } from './rules';
+import { SCOPE_LABEL, STATES, STATE_LABEL, listTitleFor, scopesFor } from './rules';
 
 /**
  * The incident list, the same screen for every role. What differs is decided by the role:
@@ -37,7 +37,7 @@ export function IncidentListPage() {
   const navigate = useNavigate();
   const { teamName, userName } = useNames();
 
-  const scopes = user ? SCOPES[user.role] : [];
+  const scopes = user ? scopesFor(user) : [];
   const [scope, setScope] = useState<IncidentScope>(scopes[0] ?? 'mine');
   const [state, setState] = useState<IncidentState | ''>('');
   const [params] = useSearchParams();
@@ -68,7 +68,7 @@ export function IncidentListPage() {
         <Paper>
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', p: 2, borderBottom: 1, borderColor: 'divider' }} useFlexGap>
             <Typography variant="h5" component="h1">
-              {LIST_TITLE[user.role]}
+              {listTitleFor(user)}
             </Typography>
             <Button variant="contained" component={RouterLink} to="/incidents/new">
               Report an incident
@@ -157,7 +157,7 @@ export function IncidentListPage() {
     <Stack spacing={2}>
       <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }} useFlexGap>
         <Typography variant="h5" component="h1">
-          {LIST_TITLE[user.role]}
+          {listTitleFor(user)}
         </Typography>
         {user.role === 'EMPLOYEE' && (
           <Button variant="contained" component={RouterLink} to="/incidents/new">

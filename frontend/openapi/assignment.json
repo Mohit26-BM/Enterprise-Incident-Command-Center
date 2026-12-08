@@ -312,7 +312,9 @@
             "enum": [
               "EMPLOYEE",
               "SUPPORT_ENGINEER",
-              "ADMIN"
+              "ADMIN",
+              "MAJOR_INCIDENT_MANAGER",
+              "PROBLEM_MANAGER"
             ]
           },
           "teamId": {
@@ -321,6 +323,19 @@
               "null"
             ],
             "format": "int64"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "EMPLOYEE",
+                "SUPPORT_ENGINEER",
+                "ADMIN",
+                "MAJOR_INCIDENT_MANAGER",
+                "PROBLEM_MANAGER"
+              ]
+            }
           }
         },
         "required": [
@@ -347,7 +362,9 @@
             "enum": [
               "EMPLOYEE",
               "SUPPORT_ENGINEER",
-              "ADMIN"
+              "ADMIN",
+              "MAJOR_INCIDENT_MANAGER",
+              "PROBLEM_MANAGER"
             ]
           },
           "teamId": {

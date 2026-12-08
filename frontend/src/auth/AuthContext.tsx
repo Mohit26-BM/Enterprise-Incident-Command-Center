@@ -30,7 +30,7 @@ function toStoredAuth(answer: Awaited<ReturnType<typeof requestLogin>>): StoredA
   return {
     token,
     expiresAt: Date.now() + expiresInSeconds * 1000,
-    user: { id: user.id, username: user.username, fullName: user.fullName, role: user.role, teamId: user.teamId },
+    user: { id: user.id, username: user.username, fullName: user.fullName, role: user.role, roles: user.roles ?? [user.role], teamId: user.teamId },
   };
 }
 

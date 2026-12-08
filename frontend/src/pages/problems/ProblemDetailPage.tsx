@@ -29,7 +29,7 @@ import { ActionStatusChip, ErrorAlert, MajorStatusChip, PriorityChip, ProblemSta
 import { FormRow, RecordForm, RecordHeader, StatusBar } from '../../components/record';
 import { LEVELS, PRIORITY_LABEL } from '../incidents/rules';
 import { AcceptRiskDialog, AssessDialog, ConfirmStepDialog, DuplicateDialog, EditProblemDialog, FixDialog } from './ProblemDialogs';
-import { FORWARD_STEPS, PROBLEM_STATUSES, PROBLEM_STATUS_LABEL, RESOLUTION_LABEL, STEP_LABEL, canAddAction, canEditProblem, isAdmin, stepsFor } from './rules';
+import { FORWARD_STEPS, PROBLEM_STATUSES, PROBLEM_STATUS_LABEL, RESOLUTION_LABEL, STEP_LABEL, canAddAction, canEditProblem, canRunProblems, stepsFor } from './rules';
 
 /** Today as yyyy-mm-dd in the user's own time zone (the due date of an action may not be in the past). */
 function today(): string {
@@ -208,9 +208,9 @@ export function ProblemDetailPage() {
                 </Stack>
               </FormRow>
             </RecordForm>
-            {!isAdmin(user) && problem.status !== 'CLOSED' && (
+            {!canRunProblems(user) && problem.status !== 'CLOSED' && (
               <Typography variant="body2" color="text.secondary" sx={{ px: 3, pb: 3 }}>
-                Only an administrator moves a problem, edits it and manages the actions.
+                Only a problem manager moves a problem, edits it and manages the actions.
               </Typography>
             )}
           </Paper>
@@ -274,7 +274,7 @@ export function ProblemDetailPage() {
                             <ActionStatusChip status={a.status} />
                           </TableCell>
                           <TableCell align="right">
-                            {isAdmin(user) && a.status === 'OPEN' && problem.status !== 'CLOSED' && (
+                            {canRunProblems(user) && a.status === 'OPEN' && problem.status !== 'CLOSED' && (
                               <Button size="small" disabled={updateAction.isPending} onClick={() => updateAction.mutate({ id: problem.id, actionId: a.id, status: 'DONE' }, { onSuccess: () => setNotice('The action is marked Done.') })}>
                                 Mark done
                               </Button>

@@ -99,7 +99,7 @@ try {
   b.check('created: New and P1 Critical, with the notice; the server stored the incident, the major incident and the priority', (await has('The problem was created.')) && (await b.chips()).includes('New') && created.body.incidentIds.includes(outage.id) && created.body.problem.majorIncidentId === major.id && created.body.problem.priority === 1);
   await b.waitFor(`document.body.innerText.includes(${JSON.stringify(outage.number)})`, 'linked incident shown');
   b.check('the page shows the linked incident (number and title) and the major incident with its status', (await has(title('router down (priority 1)'))) && (await b.chips()).includes('Declared'));
-  b.check('an engineer sees the explanation instead of the step buttons (no Assess, no Edit)', (await has('Only an administrator moves a problem')) && !(await b.hasButton('Assess')) && !(await b.hasButton('Edit')) && !(await b.hasButton('Add action')));
+  b.check('an engineer sees the explanation instead of the step buttons (no Assess, no Edit)', (await has('Only a problem manager moves a problem')) && !(await b.hasButton('Assess')) && !(await b.hasButton('Edit')) && !(await b.hasButton('Add action')));
 
   // the searchable picker, with an assignee: the problem starts at Assess
   await b.go('/problems/new');

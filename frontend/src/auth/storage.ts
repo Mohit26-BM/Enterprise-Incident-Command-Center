@@ -13,6 +13,8 @@ export interface AuthUser {
   username: string;
   fullName: string;
   role: Role;
+  /** All the person's roles, the main one among them (D50). An older stored login has none: then it is the one role. */
+  roles: Role[];
   teamId: number | null;
 }
 
@@ -24,7 +26,7 @@ export interface StoredAuth {
 }
 
 const KEY = 'icc.auth';
-const ROLES: Role[] = ['EMPLOYEE', 'SUPPORT_ENGINEER', 'ADMIN'];
+const ROLES: Role[] = ['EMPLOYEE', 'SUPPORT_ENGINEER', 'ADMIN', 'MAJOR_INCIDENT_MANAGER', 'PROBLEM_MANAGER'];
 
 export function saveAuth(auth: StoredAuth): void {
   try {
@@ -60,7 +62,10 @@ export function loadAuth(): StoredAuth | null {
       clearAuth();
       return null;
     }
-    return value as StoredAuth;
+    // A login stored before D50 has no list of roles: give it the list of its one role.
+    const stored = value as StoredAuth;
+    stored.user.roles = Array.isArray(stored.user.roles) && stored.user.roles.length > 0 ? stored.user.roles : [stored.user.role];
+    return stored;
   } catch {
     return null;
   }

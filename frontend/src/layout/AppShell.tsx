@@ -78,7 +78,7 @@ function PortalShell() {
             <Brand onDark />
           </Box>
           <Box role="navigation" aria-label="Main menu" sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', order: { xs: 3, md: 0 }, width: { xs: '100%', md: 'auto' } }}>
-            {menuFor(user.role).map((item) => (
+            {menuFor(user).map((item) => (
               <Button key={item.path} component={NavLink} to={item.path} end color="inherit" sx={{ color: ON_DARK, '&:hover': { bgcolor: 'rgba(255,255,255,0.07)', color: '#fff' }, '&.active': { bgcolor: 'rgba(255,255,255,0.14)', color: '#fff' } }}>
                 {item.label}
               </Button>
@@ -120,7 +120,7 @@ export function AppShell() {
     <Box role="navigation" aria-label="Main menu" sx={{ width: DRAWER_WIDTH }}>
       <Toolbar />
       <List sx={{ px: 1.5, py: 2 }}>
-        {menuFor(user.role).map((item) =>
+        {menuFor(user).map((item) =>
           item.ready ? (
             <ListItemButton key={item.path + item.label} component={NavLink} to={item.path} end onClick={() => setOpen(false)} sx={navItem}>
               <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>

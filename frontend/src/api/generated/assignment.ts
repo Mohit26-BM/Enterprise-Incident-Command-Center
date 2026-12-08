@@ -148,16 +148,17 @@ export interface components {
             fullName: string;
             email: string;
             /** @enum {string} */
-            role: "EMPLOYEE" | "SUPPORT_ENGINEER" | "ADMIN";
+            role: "EMPLOYEE" | "SUPPORT_ENGINEER" | "ADMIN" | "MAJOR_INCIDENT_MANAGER" | "PROBLEM_MANAGER";
             /** Format: int64 */
             teamId: number | null;
+            roles?: ("EMPLOYEE" | "SUPPORT_ENGINEER" | "ADMIN" | "MAJOR_INCIDENT_MANAGER" | "PROBLEM_MANAGER")[];
         };
         UserSummaryResponse: {
             /** Format: int64 */
             id: number;
             fullName: string;
             /** @enum {string} */
-            role: "EMPLOYEE" | "SUPPORT_ENGINEER" | "ADMIN";
+            role: "EMPLOYEE" | "SUPPORT_ENGINEER" | "ADMIN" | "MAJOR_INCIDENT_MANAGER" | "PROBLEM_MANAGER";
             /** Format: int64 */
             teamId: number | null;
         };

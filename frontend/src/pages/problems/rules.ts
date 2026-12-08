@@ -4,6 +4,7 @@
  * The server checks everything again.
  */
 import type { ActionStatus, Problem, ProblemStatus, ProblemStep, ResolutionCode } from '../../api/problems';
+import { hasRole } from '../../auth/access';
 import type { AuthUser } from '../../auth/storage';
 
 /** The six steps of the status bar, in order. */
@@ -43,17 +44,17 @@ export const FORWARD_STEPS: ProblemStep[] = ['ASSESS', 'CONFIRM', 'FIX', 'RESOLV
 
 export const ACTION_STATUS_LABEL: Record<ActionStatus, string> = { OPEN: 'Open', DONE: 'Done' };
 
-/** Engineers and admins can create problems and read them. */
-export const canCreateProblem = (user: AuthUser) => user.role !== 'EMPLOYEE';
+/** Engineers, problem managers and admins can create problems (D50). Major incident managers only read them. */
+export const canCreateProblem = (user: AuthUser) => hasRole(user, 'SUPPORT_ENGINEER', 'PROBLEM_MANAGER', 'ADMIN');
 
-/** Only an administrator moves a problem, edits it and manages the actions. */
-export const isAdmin = (user: AuthUser) => user.role === 'ADMIN';
+/** Only a problem manager (or an admin) moves a problem, edits it and manages the actions (D50). */
+export const canRunProblems = (user: AuthUser) => hasRole(user, 'PROBLEM_MANAGER', 'ADMIN');
 
-/** The steps this user may press now: the server's list, for an administrator only. */
-export const stepsFor = (user: AuthUser, problem: Problem): ProblemStep[] => (isAdmin(user) ? problem.availableActions : []);
+/** The steps this user may press now: the server's list, for a problem manager only. */
+export const stepsFor = (user: AuthUser, problem: Problem): ProblemStep[] => (canRunProblems(user) ? problem.availableActions : []);
 
 /** The form fields can be edited until the problem is closed. */
-export const canEditProblem = (user: AuthUser, problem: Problem) => isAdmin(user) && problem.status !== 'CLOSED';
+export const canEditProblem = (user: AuthUser, problem: Problem) => canRunProblems(user) && problem.status !== 'CLOSED';
 
 /** No actions can be added to a closed problem. */
-export const canAddAction = (user: AuthUser, problem: Problem) => isAdmin(user) && problem.status !== 'CLOSED';
+export const canAddAction = (user: AuthUser, problem: Problem) => canRunProblems(user) && problem.status !== 'CLOSED';

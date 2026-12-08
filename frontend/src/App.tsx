@@ -60,7 +60,7 @@ export default function App() {
         <Route
           path="/incidents/:id"
           element={
-            <RequireRole roles={['EMPLOYEE', 'SUPPORT_ENGINEER', 'ADMIN']}>
+            <RequireRole roles={['EMPLOYEE', 'SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'PROBLEM_MANAGER', 'ADMIN']}>
               <IncidentDetailPage />
             </RequireRole>
           }
@@ -68,7 +68,7 @@ export default function App() {
         <Route
           path="/major-incidents/:id"
           element={
-            <RequireRole roles={['SUPPORT_ENGINEER', 'ADMIN']}>
+            <RequireRole roles={['SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'PROBLEM_MANAGER', 'ADMIN']}>
               <MajorDetailPage />
             </RequireRole>
           }
@@ -76,7 +76,7 @@ export default function App() {
         <Route
           path="/problems/new"
           element={
-            <RequireRole roles={['SUPPORT_ENGINEER', 'ADMIN']}>
+            <RequireRole roles={['SUPPORT_ENGINEER', 'PROBLEM_MANAGER', 'ADMIN']}>
               <ProblemNewPage />
             </RequireRole>
           }
@@ -84,7 +84,7 @@ export default function App() {
         <Route
           path="/problems/:id"
           element={
-            <RequireRole roles={['SUPPORT_ENGINEER', 'ADMIN']}>
+            <RequireRole roles={['SUPPORT_ENGINEER', 'PROBLEM_MANAGER', 'MAJOR_INCIDENT_MANAGER', 'ADMIN']}>
               <ProblemDetailPage />
             </RequireRole>
           }

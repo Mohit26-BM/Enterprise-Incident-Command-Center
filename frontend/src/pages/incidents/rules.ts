@@ -3,7 +3,7 @@
  * buttons to show. The server checks every action again and answers 403 or 409 with a message that the screens show.
  */
 import type { Incident, IncidentScope, IncidentState } from '../../api/incidents';
-import type { Role } from '../../auth/access';
+import { hasRole, rolesOf, type Role } from '../../auth/access';
 import type { AuthUser } from '../../auth/storage';
 
 /**
@@ -44,15 +44,36 @@ export const SCOPE_LABEL: Record<IncidentScope, string> = {
 };
 
 /** The scopes each role may ask for. The first one is the default. An employee may only see their own. */
-export const SCOPES: Record<Role, IncidentScope[]> = {
+const SCOPES: Record<Role, IncidentScope[]> = {
   EMPLOYEE: ['mine'],
   SUPPORT_ENGINEER: ['assigned', 'all', 'mine'],
+  MAJOR_INCIDENT_MANAGER: ['all', 'mine'],
+  PROBLEM_MANAGER: ['all', 'mine'],
   ADMIN: ['all', 'mine'],
 };
 
-export const LIST_TITLE: Record<Role, string> = { EMPLOYEE: 'My incidents', SUPPORT_ENGINEER: 'Incident queue', ADMIN: 'All incidents' };
+/**
+ * The scopes of a person: those of all their roles (D50), each once. A manager who is also an engineer of a team gets "My queue"
+ * first, like an engineer; an administrator or a manager with no team starts with "All incidents".
+ */
+export const scopesFor = (user: AuthUser): IncidentScope[] => {
+  const scopes: IncidentScope[] = [];
+  const engineer = isEngineer(user);
+  const order: Role[] = engineer ? ['SUPPORT_ENGINEER', ...rolesOf(user)] : rolesOf(user);
+  for (const role of order) {
+    for (const scope of SCOPES[role]) {
+      if (!scopes.includes(scope)) scopes.push(scope);
+    }
+  }
+  return scopes;
+};
 
-const isEngineer = (user: AuthUser) => user.role === 'SUPPORT_ENGINEER';
+
+export const listTitleFor = (user: AuthUser): string =>
+  user.role === 'EMPLOYEE' ? 'My incidents' : isEngineer(user) ? 'Incident queue' : 'All incidents';
+
+/** A person who works incidents: an engineer, or a manager who is in a team and so also has that role. */
+const isEngineer = (user: AuthUser) => hasRole(user, 'SUPPORT_ENGINEER');
 export const isOpen = (incident: Incident) => incident.state === 'NEW' || incident.state === 'IN_PROGRESS' || incident.state === 'ON_HOLD';
 
 /** Only an engineer of the team that owns the incident, and only while it is NEW. */
@@ -68,7 +89,7 @@ export const canClose = (user: AuthUser, incident: Incident) => isEngineer(user)
 export const canReassign = (user: AuthUser, incident: Incident) => isEngineer(user) && isOpen(incident);
 
 /** Engineers and admins, while the incident is open. */
-export const canEdit = (user: AuthUser, incident: Incident) => (isEngineer(user) || user.role === 'ADMIN') && isOpen(incident);
+export const canEdit = (user: AuthUser, incident: Incident) => hasRole(user, 'SUPPORT_ENGINEER', 'ADMIN') && isOpen(incident);
 
 /** A closed incident still takes comments (it can be reopened, D34). Only a cancelled one is final. */
 export const canComment = (incident: Incident) => incident.state !== 'CANCELLED' && incident.state !== 'CLOSED';

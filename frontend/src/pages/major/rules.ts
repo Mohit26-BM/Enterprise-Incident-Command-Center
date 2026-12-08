@@ -4,6 +4,7 @@
  */
 import type { Incident } from '../../api/incidents';
 import type { MajorStatus } from '../../api/majorIncidents';
+import { hasRole } from '../../auth/access';
 import type { AuthUser } from '../../auth/storage';
 
 /** The only order allowed: one step at a time, never back. */
@@ -19,8 +20,11 @@ export const MAJOR_STATUS_LABEL: Record<MajorStatus, string> = {
 /** The one status this one may move to, or null when it is the last. */
 export const nextStatus = (status: MajorStatus): MajorStatus | null => MAJOR_STATUSES[MAJOR_STATUSES.indexOf(status) + 1] ?? null;
 
-/** Engineers and admins run major incidents. Employees have no access to these screens at all. */
-export const canManageMajor = (user: AuthUser) => user.role !== 'EMPLOYEE';
+/** Only major incident managers and admins move a major incident to another status (D50). Engineers raise it and add updates. */
+export const canManageMajor = (user: AuthUser) => hasRole(user, 'MAJOR_INCIDENT_MANAGER', 'ADMIN');
+
+/** Engineers, major incident managers and admins escalate an incident and post updates. Problem managers only read. */
+export const canPostUpdate = (user: AuthUser) => hasRole(user, 'SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER', 'ADMIN');
 
 /** No updates after CLOSED. */
 export const canAddUpdate = (status: MajorStatus) => status !== 'CLOSED';
@@ -30,4 +34,4 @@ export const canAddUpdate = (status: MajorStatus) => status !== 'CLOSED';
  * A closed or cancelled incident is not offered (the server has no state rule, but escalating a finished incident makes no sense).
  */
 export const canDeclare = (user: AuthUser, incident: Incident) =>
-  canManageMajor(user) && incident.priority === 1 && incident.majorIncidentId == null && incident.state !== 'CLOSED' && incident.state !== 'CANCELLED';
+  canPostUpdate(user) && incident.priority === 1 && incident.majorIncidentId == null && incident.state !== 'CLOSED' && incident.state !== 'CANCELLED';

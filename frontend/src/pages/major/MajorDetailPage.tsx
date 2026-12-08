@@ -8,7 +8,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { ErrorAlert, MajorStatusChip, formatDateTime } from '../../components/common';
 import { ActivityEntry, FormRow, RecordHeader, StatusBar } from '../../components/record';
 import { PRIORITY_LABEL } from '../incidents/rules';
-import { MAJOR_STATUSES, MAJOR_STATUS_LABEL, canAddUpdate, canManageMajor, nextStatus } from './rules';
+import { canCreateProblem } from '../problems/rules';
+import { MAJOR_STATUSES, MAJOR_STATUS_LABEL, canAddUpdate, canManageMajor, canPostUpdate, nextStatus } from './rules';
 
 /** The current time, refreshed every second while `running` (the duration clock of an open major incident). */
 function useNow(running: boolean): number {
@@ -104,7 +105,7 @@ export function MajorDetailPage() {
                 <Button variant="outlined" component={RouterLink} to={`/incidents/${major.incidentId}`}>
                   View incident
                 </Button>
-                {canManageMajor(user) && (
+                {canCreateProblem(user) && (
                   <Button variant="outlined" component={RouterLink} to={`/problems/new?incident=${major.incidentId}&major=${major.id}`}>
                     Create a problem for this major incident
                   </Button>
@@ -204,7 +205,7 @@ export function MajorDetailPage() {
                 Timeline
               </Typography>
 
-              {canManageMajor(user) && canAddUpdate(major.status) && (
+              {canPostUpdate(user) && canAddUpdate(major.status) && (
                 <Box component="form" onSubmit={send} sx={{ mb: 3 }}>
                   <Stack spacing={1.5}>
                     <TextField

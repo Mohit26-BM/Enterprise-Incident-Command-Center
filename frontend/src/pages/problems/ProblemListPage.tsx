@@ -6,7 +6,7 @@ import { useNames } from '../../api/lookups';
 import { useProblems, type ProblemStatus } from '../../api/problems';
 import { useAuth } from '../../auth/AuthContext';
 import { ErrorAlert, ListSkeleton, PriorityChip, ProblemStatusChip, formatDateTime } from '../../components/common';
-import { PROBLEM_STATUSES, PROBLEM_STATUS_LABEL, canCreateProblem } from './rules';
+import { PROBLEM_STATUSES, PROBLEM_STATUS_LABEL, canCreateProblem, canRunProblems } from './rules';
 
 /** All problems, newest first. A problem records the root cause (RCA) of one or more incidents. */
 export function ProblemListPage() {
@@ -24,7 +24,7 @@ export function ProblemListPage() {
     <Stack spacing={2}>
       <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }} useFlexGap>
         <Typography variant="h5" component="h1">
-          {user.role === 'ADMIN' ? 'Problems and RCA' : 'Problems'}
+          {canRunProblems(user) ? 'Problems and RCA' : 'Problems'}
         </Typography>
         {canCreateProblem(user) && (
           <Button variant="contained" component={RouterLink} to="/problems/new">
