@@ -6,6 +6,8 @@ import com.icc.common.jwt.JwtVerifier;
 import com.icc.common.jwt.Role;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -53,6 +55,25 @@ class TokenServiceTest {
 
         assertEquals(Role.EMPLOYEE, claims.role());
         assertNull(claims.teamId());
+    }
+
+    @Test
+    void theTokenCarriesTheFullListOfRoles_andTheMainRole() {   // D50
+        AppUser manager = new AppUser(8L, "kavya@icc.com", "hash", "Kavya", "k@icc.com", Role.MAJOR_INCIDENT_MANAGER, 1L, true);
+
+        JwtClaims claims = verifier.verify(tokenService.createToken(manager, List.of(Role.MAJOR_INCIDENT_MANAGER, Role.SUPPORT_ENGINEER)));
+
+        assertEquals(Role.MAJOR_INCIDENT_MANAGER, claims.role());
+        assertEquals(List.of(Role.MAJOR_INCIDENT_MANAGER, Role.SUPPORT_ENGINEER), claims.roles());
+        assertEquals(true, claims.has(Role.SUPPORT_ENGINEER));
+        assertEquals(false, claims.has(Role.ADMIN));
+    }
+
+    @Test
+    void aTokenFromTheOneRoleVersion_hasAListOfThatOneRole() {   // D50
+        AppUser engineer = new AppUser(2L, "sd.engineer", "hash", "Sam", "s@icc.local", Role.SUPPORT_ENGINEER, 1L, true);
+
+        assertEquals(List.of(Role.SUPPORT_ENGINEER), verifier.verify(tokenService.createToken(engineer)).roles());
     }
 
     @Test

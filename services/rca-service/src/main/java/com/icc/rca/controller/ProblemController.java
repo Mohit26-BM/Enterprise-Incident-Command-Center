@@ -37,7 +37,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/problems")
 public class ProblemController {
 
-    private static final String ENGINEER_OR_ADMIN = "hasAnyRole('SUPPORT_ENGINEER', 'ADMIN')";
+    // D50: who may do what with problems. The ADMIN in READ, CREATE and MANAGE stays until step R5, then it is removed.
+    /** See problems: the people who work them and the major incident managers (the war room links to a problem). */
+    static final String READ = "hasAnyRole('SUPPORT_ENGINEER', 'PROBLEM_MANAGER', 'MAJOR_INCIDENT_MANAGER', 'ADMIN')";
+    /** Report a problem. */
+    static final String CREATE = "hasAnyRole('SUPPORT_ENGINEER', 'PROBLEM_MANAGER', 'ADMIN')";
+    /** Run a problem: root cause, actions, every state change. */
+    static final String MANAGE = "hasAnyRole('PROBLEM_MANAGER', 'ADMIN')";
+    /** The audit list is for administrators only. */
     private static final String ADMIN = "hasRole('ADMIN')";
 
     private final ProblemService service;
@@ -49,7 +56,7 @@ public class ProblemController {
     }
 
     @PostMapping
-    @PreAuthorize(ENGINEER_OR_ADMIN)
+    @PreAuthorize(CREATE)
     @ResponseStatus(HttpStatus.CREATED)
     public ProblemResponse create(@Valid @RequestBody CreateProblemRequest request,
                                   @AuthenticationPrincipal JwtClaims caller) {
@@ -57,7 +64,7 @@ public class ProblemController {
     }
 
     @GetMapping
-    @PreAuthorize(ENGINEER_OR_ADMIN)
+    @PreAuthorize(READ)
     public PageResponse<ProblemResponse> list(
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -74,21 +81,21 @@ public class ProblemController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize(ENGINEER_OR_ADMIN)
+    @PreAuthorize(READ)
     public ProblemDetailResponse get(@PathVariable Long id) {
         return service.get(id);
     }
 
     /** Edits the form fields (impact, urgency, assignee, notes). The steps themselves are the actions below. */
     @PatchMapping("/{id}")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize(MANAGE)
     public ProblemResponse update(@PathVariable Long id, @Valid @RequestBody UpdateProblemRequest request,
                                   @AuthenticationPrincipal JwtClaims caller) {
         return service.update(id, request, caller);
     }
 
     @PostMapping("/{id}/actions")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize(MANAGE)
     @ResponseStatus(HttpStatus.CREATED)
     public ActionResponse addAction(@PathVariable Long id, @Valid @RequestBody AddActionRequest request,
                                     @AuthenticationPrincipal JwtClaims caller) {
@@ -96,7 +103,7 @@ public class ProblemController {
     }
 
     @PatchMapping("/{id}/actions/{actionId}")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize(MANAGE)
     public ActionResponse updateAction(@PathVariable Long id, @PathVariable Long actionId,
                                        @Valid @RequestBody UpdateActionRequest request,
                                        @AuthenticationPrincipal JwtClaims caller) {
@@ -106,39 +113,39 @@ public class ProblemController {
     // The steps of a problem: one URL per button (D31). Which one is allowed now is decided in the service.
 
     @PostMapping("/{id}/assess")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize(MANAGE)
     public ProblemResponse assess(@PathVariable Long id, @Valid @RequestBody(required = false) AssessRequest request,
                                   @AuthenticationPrincipal JwtClaims caller) {
         return service.assess(id, request, caller);
     }
 
     @PostMapping("/{id}/confirm")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize(MANAGE)
     public ProblemResponse confirm(@PathVariable Long id, @AuthenticationPrincipal JwtClaims caller) {
         return service.confirm(id, caller);
     }
 
     @PostMapping("/{id}/fix")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize(MANAGE)
     public ProblemResponse fix(@PathVariable Long id, @Valid @RequestBody FixRequest request,
                                @AuthenticationPrincipal JwtClaims caller) {
         return service.fix(id, request, caller);
     }
 
     @PostMapping("/{id}/resolve")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize(MANAGE)
     public ProblemResponse resolve(@PathVariable Long id, @AuthenticationPrincipal JwtClaims caller) {
         return service.resolve(id, caller);
     }
 
     @PostMapping("/{id}/complete")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize(MANAGE)
     public ProblemResponse complete(@PathVariable Long id, @AuthenticationPrincipal JwtClaims caller) {
         return service.complete(id, caller);
     }
 
     @PostMapping("/{id}/accept-risk")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize(MANAGE)
     public ProblemResponse acceptRisk(@PathVariable Long id,
                                       @Valid @RequestBody(required = false) AcceptRiskRequest request,
                                       @AuthenticationPrincipal JwtClaims caller) {
@@ -146,21 +153,21 @@ public class ProblemController {
     }
 
     @PostMapping("/{id}/mark-duplicate")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize(MANAGE)
     public ProblemResponse markDuplicate(@PathVariable Long id, @Valid @RequestBody MarkDuplicateRequest request,
                                          @AuthenticationPrincipal JwtClaims caller) {
         return service.markDuplicate(id, request, caller);
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize(MANAGE)
     public ProblemResponse cancel(@PathVariable Long id, @Valid @RequestBody(required = false) CancelRequest request,
                                   @AuthenticationPrincipal JwtClaims caller) {
         return service.cancel(id, request, caller);
     }
 
     @PostMapping("/{id}/re-analyze")
-    @PreAuthorize(ADMIN)
+    @PreAuthorize(MANAGE)
     public ProblemResponse reAnalyze(@PathVariable Long id, @AuthenticationPrincipal JwtClaims caller) {
         return service.reAnalyze(id, caller);
     }

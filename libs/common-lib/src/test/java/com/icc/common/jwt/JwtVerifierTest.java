@@ -50,6 +50,37 @@ class JwtVerifierTest {
     }
 
     @Test
+    void theRolesList_isRead_whenThereIsOne() {   // D50
+        String token = io.jsonwebtoken.Jwts.builder()
+                .subject("8").claim("username", "kavya@icc.com").claim("role", "MAJOR_INCIDENT_MANAGER")
+                .claim("roles", java.util.List.of("MAJOR_INCIDENT_MANAGER", "SUPPORT_ENGINEER")).claim("teamId", 1L)
+                .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8))).compact();
+
+        JwtClaims claims = new JwtVerifier(SECRET).verify(token);
+
+        assertEquals(Role.MAJOR_INCIDENT_MANAGER, claims.role());
+        assertEquals(java.util.List.of(Role.MAJOR_INCIDENT_MANAGER, Role.SUPPORT_ENGINEER), claims.roles());
+        assertEquals(true, claims.has(Role.SUPPORT_ENGINEER));
+        assertEquals(false, claims.has(Role.ADMIN, Role.PROBLEM_MANAGER));
+    }
+
+    @Test
+    void aTokenWithoutTheList_hasAListOfItsOneRole() {   // D50: tokens issued before the list was added
+        JwtClaims claims = verifier.verify(token(SECRET, "ADMIN", null, inOneHour()));
+
+        assertEquals(java.util.List.of(Role.ADMIN), claims.roles());
+    }
+
+    @Test
+    void anUnknownRoleInTheList_isRejected() {   // D50
+        String token = io.jsonwebtoken.Jwts.builder()
+                .subject("8").claim("username", "x").claim("role", "ADMIN").claim("roles", java.util.List.of("ADMIN", "SUPERUSER"))
+                .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8))).compact();
+
+        assertThrows(InvalidTokenException.class, () -> verifier.verify(token));
+    }
+
+    @Test
     void validToken_returnsClaims() {
         String token = token(SECRET, "SUPPORT_ENGINEER", 3L, inOneHour());
 

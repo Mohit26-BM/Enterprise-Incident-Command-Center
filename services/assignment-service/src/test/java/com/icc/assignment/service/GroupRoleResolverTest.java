@@ -45,6 +45,36 @@ class GroupRoleResolverTest {
     }
 
     @Test
+    void theNewManagerGroups_giveTheNewRoles() {   // D50
+        assertEquals(Role.MAJOR_INCIDENT_MANAGER,
+                resolver.resolve(List.of("Major Incident Managers_eicc"), teams).orElseThrow().role());
+        assertEquals(Role.PROBLEM_MANAGER,
+                resolver.resolve(List.of("Problem Managers_eicc"), teams).orElseThrow().role());
+    }
+
+    @Test
+    void aPersonGetsEveryRoleTheirGroupsGive_highestFirst_andTheTeamForAnyRole() {   // D50
+        Resolved resolved = resolver.resolve(List.of("Network_eicc", "Major Incident Managers_eicc"), teams).orElseThrow();
+
+        assertEquals(List.of(Role.MAJOR_INCIDENT_MANAGER, Role.SUPPORT_ENGINEER), resolved.roles());
+        assertEquals(Role.MAJOR_INCIDENT_MANAGER, resolved.role());
+        assertEquals(2L, resolved.teamId());
+    }
+
+    @Test
+    void anAdminWhoIsAlsoAProblemManager_hasBoth_andAdminIsMain() {   // D50
+        Resolved resolved = resolver.resolve(List.of("Problem Managers_eicc", "Administrators_eicc"), teams).orElseThrow();
+
+        assertEquals(List.of(Role.ADMIN, Role.PROBLEM_MANAGER), resolved.roles());
+    }
+
+    @Test
+    void anEmployeeRole_isOnlyGivenToSomeoneWithNoOtherRole() {   // D50
+        assertEquals(List.of(Role.SUPPORT_ENGINEER), resolver.resolve(List.of("Employees_eicc", "Database_eicc"), teams).orElseThrow().roles());
+        assertEquals(List.of(Role.EMPLOYEE), resolver.resolve(List.of("Employees_eicc"), teams).orElseThrow().roles());
+    }
+
+    @Test
     void theInstancesOwnGroups_giveNoRole() {
         // "Network" and "Database" exist in every ServiceNow instance; they are not ours (no suffix).
         assertTrue(resolver.resolve(List.of("Network", "Database", "Administrators"), teams).isEmpty());

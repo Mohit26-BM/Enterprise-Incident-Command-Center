@@ -94,8 +94,9 @@ public class AuthService {
                 .orElseGet(() -> userRepository.save(new AppUser(identity.userName(), identity.fullName(), identity.email(),
                         resolved.role(), resolved.teamId(), identity.sysId())));
         auditService.record(user.getId(), "LOGIN_SUCCESS", "USER", user.getId(), "Checked in ServiceNow");
-        return new LoginResponse(tokenService.createToken(user), "Bearer",
-                tokenService.expirySeconds(), userMapper.toResponse(user));
+        // D50: the token and the answer carry every role the groups give, not only the main one.
+        return new LoginResponse(tokenService.createToken(user, resolved.roles()), "Bearer",
+                tokenService.expirySeconds(), userMapper.toResponse(user, resolved.roles()));
     }
 
     private LoginResponse loginWithLocalTable(LoginRequest request) {

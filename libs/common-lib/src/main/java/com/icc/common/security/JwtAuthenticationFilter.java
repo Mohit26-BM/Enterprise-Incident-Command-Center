@@ -44,8 +44,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             JwtClaims claims = verifier.verify(header.substring(BEARER.length()));
+            // D50: one authority for every role the person has (before, only the main one).
+            List<SimpleGrantedAuthority> authorities = claims.roles().stream()
+                    .map(role -> new SimpleGrantedAuthority("ROLE_" + role.name()))
+                    .toList();
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                    claims, null, List.of(new SimpleGrantedAuthority("ROLE_" + claims.role().name())));
+                    claims, null, authorities);
             SecurityContextHolder.getContext().setAuthentication(authentication);
         } catch (InvalidTokenException e) {
             SecurityContextHolder.clearContext();

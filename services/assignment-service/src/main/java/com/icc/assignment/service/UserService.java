@@ -25,7 +25,7 @@ public class UserService {
 
     public UserResponse getMe(JwtClaims claims) {
         return userRepository.findById(claims.userId())
-                .map(userMapper::toResponse)
+                .map(user -> userMapper.toResponse(user, claims.roles()))   // the roles come from the token (D50)
                 .orElseThrow(() -> new NotFoundException("User", claims.userId()));
     }
 

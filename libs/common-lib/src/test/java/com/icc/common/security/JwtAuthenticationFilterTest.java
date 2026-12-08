@@ -94,6 +94,24 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
+    void aTokenWithSeveralRoles_givesOneAuthorityForEach() throws Exception {   // D50
+        String token = Jwts.builder()
+                .subject("8").claim("username", "kavya@icc.com").claim("role", "MAJOR_INCIDENT_MANAGER")
+                .claim("roles", List.of("MAJOR_INCIDENT_MANAGER", "SUPPORT_ENGINEER"))
+                .expiration(new Date(System.currentTimeMillis() + 3_600_000))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        assertEquals(List.of("ROLE_MAJOR_INCIDENT_MANAGER", "ROLE_SUPPORT_ENGINEER"),
+                authentication.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList());
+    }
+
+    @Test
     void invalidToken_gets401AndStopsTheRequest() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer not-a-token");

@@ -31,6 +31,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
@@ -76,7 +77,7 @@ class AuthServiceIdentityTest {
             }
             return saved;
         });
-        when(tokenService.createToken(any(AppUser.class))).thenReturn("the-token");
+        when(tokenService.createToken(any(AppUser.class), anyList())).thenReturn("the-token");
         when(tokenService.expirySeconds()).thenReturn(3600L);
     }
 
@@ -120,7 +121,25 @@ class AuthServiceIdentityTest {
 
         verify(auditService).record(isNull(), eq("LOGIN_FAILED"), eq("USER"), isNull(), any());
         verify(userRepository, never()).save(any());
-        verify(tokenService, never()).createToken(any());
+        verify(tokenService, never()).createToken(any(), anyList());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aMajorIncidentManagerInATeam_getsBothRoles_theTeam_andTheMainRoleFirst() {   // D50
+        when(identityProvider.authenticate("sai@icc.com", "pw"))
+                .thenReturn(Optional.of(sai("Major Incident Managers_eicc", "Service Desk_eicc")));
+        when(userRepository.findByUsername("sai@icc.com")).thenReturn(Optional.empty());
+        saves();
+        ArgumentCaptor<List<Role>> roles = ArgumentCaptor.forClass(List.class);
+
+        LoginResponse response = service.login(new LoginRequest("sai@icc.com", "pw"));
+
+        verify(tokenService).createToken(any(AppUser.class), roles.capture());
+        assertEquals(List.of(Role.MAJOR_INCIDENT_MANAGER, Role.SUPPORT_ENGINEER), roles.getValue());
+        assertEquals(Role.MAJOR_INCIDENT_MANAGER, response.user().role());
+        assertEquals(List.of(Role.MAJOR_INCIDENT_MANAGER, Role.SUPPORT_ENGINEER), response.user().roles());
+        assertEquals(1L, response.user().teamId());
     }
 
     @Test

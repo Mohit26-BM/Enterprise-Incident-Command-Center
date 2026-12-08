@@ -1,6 +1,9 @@
 package com.icc.common.jwt;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 
 import javax.crypto.SecretKey;
 
@@ -30,13 +33,22 @@ public class JwtVerifier {
                 throw new InvalidTokenException("Token has no role");
             }
             Object teamId = claims.get("teamId");
+            // D50: the full list of roles. A token without it (issued before D50) gets a list of its one role in JwtClaims.
+            List<Role> roles = null;
+            if (claims.get("roles") instanceof Collection<?> list) {
+                roles = new ArrayList<>();
+                for (Object item : list) {
+                    roles.add(Role.valueOf(String.valueOf(item)));
+                }
+            }
 
             return new JwtClaims(
                     Long.valueOf(claims.getSubject()),
                     claims.get("username", String.class),
                     Role.valueOf(roleText),
                     teamId == null ? null : ((Number) teamId).longValue(),
-                    claims.get("sn", String.class));
+                    claims.get("sn", String.class),
+                    roles);
         } catch (JwtException | IllegalArgumentException e) {
             throw new InvalidTokenException("Invalid or expired token", e);
         }
