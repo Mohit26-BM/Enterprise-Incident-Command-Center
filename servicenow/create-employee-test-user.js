@@ -37,10 +37,19 @@
         return gr.next() ? gr : null;
     }
 
+    // The tester may edit the text, so the incident is found by the START of its text, not by the exact text.
+    function findTestIncident() {
+        var gr = new GlideRecord('incident');
+        gr.addQuery('short_description', 'STARTSWITH', INCIDENT_TEXT);
+        gr.setLimit(1);
+        gr.query();
+        return gr.next() ? gr : null;
+    }
+
     say('== MODE: ' + MODE + ' ==');
     var user = first('sys_user', 'user_name', USER_NAME);
     var group = first('sys_user_group', 'name', GROUP_NAME);
-    var incident = first('incident', 'short_description', INCIDENT_TEXT);
+    var incident = findTestIncident();
     say(user ? 'exists   user ' + USER_NAME : 'missing  user ' + USER_NAME);
     say(incident ? 'exists   test incident ' + incident.getValue('number') : 'missing  test incident');
     if (!group) { say('STOP     group ' + GROUP_NAME + ' not found'); return; }
