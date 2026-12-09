@@ -1,5 +1,6 @@
 package com.icc.rca.itsm;
 
+import com.icc.common.ref.RecordKey;
 import com.icc.rca.entity.ProblemStatus;
 import com.icc.rca.entity.ResolutionCode;
 
@@ -33,5 +34,5 @@ public record ProblemRecord(
         LocalDateTime updatedAt,
         LocalDateTime resolvedAt,
         LocalDateTime closedAt,
-        String openedBySn) {
+        String openedBySn) implements RecordKey {
 }

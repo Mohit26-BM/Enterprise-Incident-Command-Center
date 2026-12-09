@@ -27,7 +27,7 @@ import com.icc.rca.entity.ProblemIncident;
 import com.icc.rca.entity.ProblemRef;
 import com.icc.rca.entity.ProblemStatus;
 import com.icc.rca.entity.ResolutionCode;
-import com.icc.rca.exception.ServiceNowUnavailableException;
+import com.icc.common.error.ServiceNowUnavailableException;
 import com.icc.rca.itsm.ProblemRecord;
 import com.icc.rca.itsm.ProblemStore;
 import com.icc.rca.itsm.ProblemStore.ActionData;

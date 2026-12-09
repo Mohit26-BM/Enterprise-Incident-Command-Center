@@ -1,15 +1,7 @@
 package com.icc.incident.repository;
 
 import com.icc.incident.entity.IncidentRef;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.icc.common.ref.RefRepository;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Optional;
-
-public interface IncidentRefRepository extends JpaRepository<IncidentRef, Long> {
-
-    Optional<IncidentRef> findBySysId(String sysId);
-
-    List<IncidentRef> findBySysIdIn(Collection<String> sysIds);
+public interface IncidentRefRepository extends RefRepository<IncidentRef> {
 }

@@ -1,19 +1,8 @@
 package com.icc.rca.dao;
 
 import com.icc.rca.entity.ProblemRef;
+import com.icc.common.ref.RefDao;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Optional;
-
-/** Data access for the ICC key of a problem (the problem itself lives in ServiceNow). */
-public interface ProblemRefDao {
-
-    Optional<ProblemRef> findById(Long id);
-
-    Optional<ProblemRef> findBySysId(String sysId);
-
-    List<ProblemRef> findBySysIdIn(Collection<String> sysIds);
-
-    ProblemRef save(ProblemRef ref);
+/** Data access for the ICC key of problem (the record itself lives in ServiceNow): findById, findBySysId, findBySysIdIn, save. */
+public interface ProblemRefDao extends RefDao<ProblemRef> {
 }

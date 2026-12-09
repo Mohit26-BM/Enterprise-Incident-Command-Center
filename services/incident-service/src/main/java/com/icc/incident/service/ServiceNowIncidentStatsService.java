@@ -3,7 +3,7 @@ package com.icc.incident.service;
 import com.icc.incident.dto.IncidentStatsResponse;
 import com.icc.incident.dto.IncidentStatsResponse.DailyCount;
 import com.icc.incident.entity.IncidentState;
-import com.icc.incident.exception.ServiceNowUnavailableException;
+import com.icc.common.error.ServiceNowUnavailableException;
 import com.icc.incident.itsm.IncidentStore;
 import com.icc.servicenow.ServiceNowException;
 import org.slf4j.Logger;

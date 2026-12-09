@@ -1,5 +1,6 @@
 package com.icc.incident.itsm;
 
+import com.icc.common.ref.RecordKey;
 import com.icc.incident.entity.HoldReason;
 import com.icc.incident.entity.IncidentState;
 
@@ -30,5 +31,5 @@ public record IncidentRecord(
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
         LocalDateTime resolvedAt,
-        LocalDateTime closedAt) {
+        LocalDateTime closedAt) implements RecordKey {
 }

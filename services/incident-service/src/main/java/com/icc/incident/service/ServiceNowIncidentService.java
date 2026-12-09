@@ -26,7 +26,7 @@ import com.icc.incident.entity.CommentType;
 import com.icc.incident.entity.HoldReason;
 import com.icc.incident.entity.IncidentRef;
 import com.icc.incident.entity.IncidentState;
-import com.icc.incident.exception.ServiceNowUnavailableException;
+import com.icc.common.error.ServiceNowUnavailableException;
 import com.icc.incident.itsm.IncidentRecord;
 import com.icc.incident.itsm.IncidentStore;
 import com.icc.incident.itsm.IncidentStore.CommentRecord;

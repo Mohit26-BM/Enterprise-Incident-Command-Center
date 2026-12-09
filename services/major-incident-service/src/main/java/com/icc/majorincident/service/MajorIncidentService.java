@@ -21,7 +21,7 @@ import com.icc.majorincident.dto.TimelineEntryResponse;
 import com.icc.majorincident.entity.MajorIncidentRef;
 import com.icc.majorincident.entity.MajorIncidentStatus;
 import com.icc.majorincident.entity.TimelineEntryType;
-import com.icc.majorincident.exception.ServiceNowUnavailableException;
+import com.icc.common.error.ServiceNowUnavailableException;
 import com.icc.majorincident.itsm.MajorIncidentRecord;
 import com.icc.majorincident.itsm.MajorIncidentStore;
 import com.icc.majorincident.itsm.MajorIncidentStore.Declaration;

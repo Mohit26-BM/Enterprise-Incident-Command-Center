@@ -1,5 +1,6 @@
 package com.icc.majorincident.itsm;
 
+import com.icc.common.ref.RecordKey;
 import com.icc.majorincident.entity.MajorIncidentStatus;
 
 import java.time.LocalDateTime;
@@ -23,5 +24,5 @@ public record MajorIncidentRecord(
         String declaredBySn,
         LocalDateTime declaredAt,
         LocalDateTime resolvedAt,
-        LocalDateTime closedAt) {
+        LocalDateTime closedAt) implements RecordKey {
 }

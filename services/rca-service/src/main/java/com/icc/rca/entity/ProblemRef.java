@@ -1,5 +1,6 @@
 package com.icc.rca.entity;
 
+import com.icc.common.ref.KeyedRef;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -17,7 +18,7 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "problem_ref")
-public class ProblemRef {
+public class ProblemRef implements KeyedRef {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
