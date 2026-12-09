@@ -41,11 +41,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import com.icc.incident.dto.IncidentChangedEvent;
 
 /**
@@ -72,15 +70,18 @@ public class ServiceNowIncidentService implements IncidentApi {
     private final AssignmentClient assignmentClient;
     private final AuditService auditService;
     private final IncidentEventBroadcaster events;
+    private final IncidentAnswers answers;
 
     public ServiceNowIncidentService(IncidentStore store, IncidentRefService refs, PeopleDirectory people,
-                                     AssignmentClient assignmentClient, AuditService auditService, IncidentEventBroadcaster events) {
+                                     AssignmentClient assignmentClient, AuditService auditService, IncidentEventBroadcaster events,
+                                     IncidentAnswers answers) {
         this.store = store;
         this.refs = refs;
         this.people = people;
         this.assignmentClient = assignmentClient;
         this.auditService = auditService;
         this.events = events;
+        this.answers = answers;
     }
 
     // ------------------------------------------------------------------ report, list, read
@@ -103,7 +104,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         auditService.record(caller.userId(), "INCIDENT_CREATED", "INCIDENT", ref.getId(),
                 "Priority " + created.priority() + ", category " + category + ", team " + teamId);
         announce(created, ref);
-        return toResponse(created, ref);
+        return answers.toResponse(created, ref);
     }
 
     @Override
@@ -120,8 +121,8 @@ public class ServiceNowIncidentService implements IncidentApi {
         PageResult result = ServiceNowCalls.run(() -> store.list(filter, page, size));
 
         Map<String, IncidentRef> keys = refs.forRecords(result.rows());
-        Map<String, Long> userIds = userIdsOf(result.rows());
-        List<IncidentResponse> items = result.rows().stream().map(r -> toResponse(r, keys.get(r.sysId()), userIds)).toList();
+        Map<String, Long> userIds = answers.userIdsOf(result.rows());
+        List<IncidentResponse> items = result.rows().stream().map(r -> answers.toResponse(r, keys.get(r.sysId()), userIds)).toList();
         return new PageResponse<>(items, result.total(), page, size);
     }
 
@@ -134,9 +135,9 @@ public class ServiceNowIncidentService implements IncidentApi {
             if (caller.role() == Role.EMPLOYEE && comment.workNote()) {
                 continue;   // an employee never sees work notes
             }
-            shown.add(toComment(shown.size() + 1L, id, comment));
+            shown.add(answers.toComment(shown.size() + 1L, id, comment));
         }
-        return new IncidentDetailResponse(toResponse(held.record(), held.ref()), shown);
+        return new IncidentDetailResponse(answers.toResponse(held.record(), held.ref()), shown);
     }
 
     // ------------------------------------------------------------------ edit and comment
@@ -168,7 +169,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         auditService.record(caller.userId(), "INCIDENT_UPDATED", "INCIDENT", id,
                 "Priority is now " + updated.priority() + ", category " + updated.category());
         announce(updated, held.ref());
-        return toResponse(updated, held.ref());
+        return answers.toResponse(updated, held.ref());
     }
 
     @Override
@@ -207,7 +208,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         IncidentRecord moved = move(incident, Transition.to(IncidentState.IN_PROGRESS).withAssignee(requireSn(caller)));
         auditService.record(caller.userId(), "INCIDENT_ACCEPTED", "INCIDENT", id, null);
         announce(moved, held.ref());
-        return toResponse(moved, held.ref());
+        return answers.toResponse(moved, held.ref());
     }
 
     @Override
@@ -228,7 +229,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         IncidentRecord moved = move(incident, hold);
         auditService.record(caller.userId(), "INCIDENT_HELD", "INCIDENT", id, "Reason " + request.reason());
         announce(moved, held.ref());
-        return toResponse(moved, held.ref());
+        return answers.toResponse(moved, held.ref());
     }
 
     @Override
@@ -240,7 +241,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         IncidentRecord moved = move(incident, Transition.to(IncidentState.IN_PROGRESS));
         auditService.record(caller.userId(), "INCIDENT_RESUMED", "INCIDENT", id, null);
         announce(moved, held.ref());
-        return toResponse(moved, held.ref());
+        return answers.toResponse(moved, held.ref());
     }
 
     @Override
@@ -254,7 +255,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         IncidentRecord moved = move(incident, Transition.to(IncidentState.CANCELLED));
         auditService.record(caller.userId(), "INCIDENT_CANCELLED", "INCIDENT", id, null);
         announce(moved, held.ref());
-        return toResponse(moved, held.ref());
+        return answers.toResponse(moved, held.ref());
     }
 
     @Override
@@ -270,7 +271,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         IncidentRecord moved = move(incident, Transition.to(IncidentState.RESOLVED).withResolution(code, request.resolutionNotes().trim()));
         auditService.record(caller.userId(), "INCIDENT_RESOLVED", "INCIDENT", id, "Resolution code " + code);
         announce(moved, held.ref());
-        return toResponse(moved, held.ref());
+        return answers.toResponse(moved, held.ref());
     }
 
     @Override
@@ -282,7 +283,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         IncidentRecord moved = move(incident, Transition.to(IncidentState.CLOSED));
         auditService.record(caller.userId(), "INCIDENT_CLOSED", "INCIDENT", id, null);
         announce(moved, held.ref());
-        return toResponse(moved, held.ref());
+        return answers.toResponse(moved, held.ref());
     }
 
     /**
@@ -311,7 +312,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         IncidentRecord moved = move(incident, reopen);
         auditService.record(caller.userId(), "INCIDENT_REOPENED", "INCIDENT", id, "From " + incident.state());
         announce(moved, held.ref());
-        return toResponse(moved, held.ref());
+        return answers.toResponse(moved, held.ref());
     }
 
     /** Moves an incident to another team. The new team has to accept it: ServiceNow's rule puts it back to New with nobody assigned. */
@@ -328,14 +329,14 @@ public class ServiceNowIncidentService implements IncidentApi {
         IncidentRecord moved = ServiceNowCalls.run(() -> store.reassign(incident.sysId(), newTeam));
         auditService.record(caller.userId(), "INCIDENT_REASSIGNED", "INCIDENT", id, "Team " + oldTeamId + " to team " + teamId);
         announce(moved, held.ref());
-        return toResponse(moved, held.ref());
+        return answers.toResponse(moved, held.ref());
     }
 
     // ------------------------------------------------------------------ used by the Major Incident, RCA and Dashboard services
 
     @Override
     public InternalIncidentResponse getInternal(Long id) {
-        return toInternal(load(id));
+        return internal(load(id));
     }
 
     /**
@@ -349,7 +350,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         IncidentRecord incident = held.record();
         log.info("Problem {} closed: incident {} is {} in ServiceNow", request.problemNumber(), incident.number(), incident.state());
         if (!incident.state().isOpen()) {
-            return toInternal(held);
+            return internal(held);
         }
         boolean woken = incident.state() == IncidentState.ON_HOLD;
         String notes = request.closeNotes() == null ? "" : request.closeNotes().trim();
@@ -365,7 +366,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         }
         auditService.record(caller.userId(), "PROBLEM_CLOSED_NOTICE", "INCIDENT", id,
                 "Problem " + request.problemNumber() + (woken ? ", incident resumed" : ""));
-        return toInternal(load(id));
+        return internal(load(id));
     }
 
     /**
@@ -411,7 +412,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         IncidentRecord moved = move(incident, transition);
         auditService.record(caller.userId(), "INCIDENT_MOVED_BY_MAJOR_INCIDENT", "INCIDENT", id, incident.state() + " to " + target);
         announce(moved, held.ref());
-        return toInternal(load(id));
+        return internal(load(id));
     }
 
     /** One incident belongs to at most one major incident. This link is ICC's own data, so it is kept in incident_ref. */
@@ -431,6 +432,10 @@ public class ServiceNowIncidentService implements IncidentApi {
     }
 
     /** Tells the open screens at once that this incident changed (the live feed would find it a few seconds later). */
+    private InternalIncidentResponse internal(Held held) {
+        return answers.toInternal(held.record(), held.ref());
+    }
+
     private void announce(IncidentRecord record, IncidentRef ref) {
         events.publish(new IncidentChangedEvent(ref.getId(), record.number(), record.state().name(), java.time.LocalDateTime.now()), record.callerSn());
     }
@@ -489,50 +494,4 @@ public class ServiceNowIncidentService implements IncidentApi {
     private static void requireAssignee(IncidentRecord incident, JwtClaims caller, String action) {
         IncidentRules.requireAssignee(isMe(incident.assignedToSn(), caller), action);
     }
-
-    // ---- answers
-
-    private Map<String, Long> userIdsOf(List<IncidentRecord> records) {
-        Set<String> ids = new HashSet<>();
-        for (IncidentRecord record : records) {
-            if (record.callerSn() != null) {
-                ids.add(record.callerSn());
-            }
-            if (record.assignedToSn() != null) {
-                ids.add(record.assignedToSn());
-            }
-        }
-        return ids.isEmpty() ? Map.of() : people.userIds(ids);
-    }
-
-    private IncidentResponse toResponse(IncidentRecord record, IncidentRef ref) {
-        return toResponse(record, ref, userIdsOf(List.of(record)));
-    }
-
-    /**
-     * The shape the screens know. A person ICC does not know (an incident made in the ServiceNow portal by someone else) and a group
-     * that is no team have the id 0; the screens then show no name.
-     */
-    private IncidentResponse toResponse(IncidentRecord r, IncidentRef ref, Map<String, Long> userIds) {
-        Long teamId = people.teamId(r.teamName());
-        return new IncidentResponse(ref.getId(), r.number(), r.shortDescription(), r.description(), r.category(), r.subcategory(),
-                r.impact(), r.urgency(), r.priority(), r.state(),
-                userIds.getOrDefault(r.callerSn(), 0L), teamId == null ? 0L : teamId,
-                r.assignedToSn() == null ? null : userIds.get(r.assignedToSn()),
-                r.holdReason(), r.resolutionCode(), r.resolutionNotes(), ref.getMajorIncidentId(),
-                r.createdAt(), r.updatedAt(), r.resolvedAt(), r.closedAt(), null);
-    }
-
-    private CommentResponse toComment(long number, Long incidentId, CommentRecord comment) {
-        Long authorId = people.userIdByName(comment.author());
-        return new CommentResponse(number, incidentId, comment.workNote() ? CommentType.WORK_NOTE : CommentType.COMMENT,
-                comment.body(), authorId == null ? 0L : authorId, comment.time());
-    }
-
-    private static InternalIncidentResponse toInternal(Held held) {
-        IncidentRecord r = held.record();
-        return new InternalIncidentResponse(held.ref().getId(), r.number(), r.shortDescription(), r.priority(), r.state().name(),
-                held.ref().getMajorIncidentId(), r.sysId());
-    }
-
 }

@@ -93,7 +93,8 @@ class ServiceNowIncidentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ServiceNowIncidentService(store, refs, people, assignmentClient, auditService, events);
+        service = new ServiceNowIncidentService(store, refs, people, assignmentClient, auditService, events,
+                new IncidentAnswers(people));
         lenient().when(people.teamId("Network")).thenReturn(2L);
         lenient().when(people.teamName(2L)).thenReturn("Network");
         lenient().when(people.nameOf(3L)).thenReturn("Sai Vivek");
