@@ -16,6 +16,11 @@
     <description>The only code that knows how to talk to ServiceNow (D9, D37): a Table API client and the value mappers. A plain library, not a service.</description>
 
     <dependencies>
+        <!-- Only for ServiceNowCalls, which turns a ServiceNow failure into the usual error of the services (ApiException). -->
+        <dependency>
+            <groupId>com.icc</groupId>
+            <artifactId>common-lib</artifactId>
+        </dependency>
         <!-- Spring's own HTTP client (RestClient) and JSON: nothing new is added to the project. -->
         <dependency>
             <groupId>org.springframework</groupId>

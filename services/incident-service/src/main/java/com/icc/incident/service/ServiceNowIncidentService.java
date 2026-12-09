@@ -1,7 +1,6 @@
 package com.icc.incident.service;
 
 import com.icc.common.audit.AuditService;
-import com.icc.common.error.ApiException;
 import com.icc.common.error.BadRequestException;
 import com.icc.common.error.ConflictException;
 import com.icc.common.error.ForbiddenException;
@@ -26,7 +25,6 @@ import com.icc.incident.entity.CommentType;
 import com.icc.incident.entity.HoldReason;
 import com.icc.incident.entity.IncidentRef;
 import com.icc.incident.entity.IncidentState;
-import com.icc.common.error.ServiceNowUnavailableException;
 import com.icc.incident.itsm.IncidentRecord;
 import com.icc.incident.itsm.IncidentStore;
 import com.icc.incident.itsm.IncidentStore.CommentRecord;
@@ -36,7 +34,7 @@ import com.icc.incident.itsm.IncidentStore.NewIncident;
 import com.icc.incident.itsm.IncidentStore.PageResult;
 import com.icc.incident.itsm.IncidentStore.Transition;
 import com.icc.incident.repository.IncidentScope;
-import com.icc.servicenow.ServiceNowException;
+import com.icc.servicenow.ServiceNowCalls;
 import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,7 +47,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Supplier;
 import com.icc.incident.dto.IncidentChangedEvent;
 
 /**
@@ -100,7 +97,7 @@ public class ServiceNowIncidentService implements IncidentApi {
             throw new BadRequestException("Team " + teamId + " is not known");
         }
 
-        IncidentRecord created = servicenow(() -> store.create(new NewIncident(request.shortDescription().trim(),
+        IncidentRecord created = ServiceNowCalls.run(() -> store.create(new NewIncident(request.shortDescription().trim(),
                 request.description().trim(), category, subcategory, request.impact(), request.urgency(), callerSn, teamName)));
         IncidentRef ref = refs.forRecord(created);
 
@@ -121,7 +118,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         String teamName = scope == IncidentScope.ASSIGNED && caller.teamId() != null ? people.teamName(caller.teamId()) : null;
 
         Filter filter = new Filter(scope, callerSn, callerSn, teamName, state, text);
-        PageResult result = servicenow(() -> store.list(filter, page, size));
+        PageResult result = ServiceNowCalls.run(() -> store.list(filter, page, size));
 
         Map<String, IncidentRef> keys = refs.forRecords(result.rows());
         Map<String, Long> userIds = userIdsOf(result.rows());
@@ -132,7 +129,7 @@ public class ServiceNowIncidentService implements IncidentApi {
     @Override
     public IncidentDetailResponse get(Long id, JwtClaims caller) {
         Held held = visible(id, caller);
-        List<CommentRecord> comments = servicenow(() -> store.comments(held.record().sysId()));
+        List<CommentRecord> comments = ServiceNowCalls.run(() -> store.comments(held.record().sysId()));
         List<CommentResponse> shown = new ArrayList<>();
         for (CommentRecord comment : comments) {
             if (caller.role() == Role.EMPLOYEE && comment.workNote()) {
@@ -168,7 +165,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         String description = request.description() == null ? null : request.description().trim();
         IncidentEdit edit = new IncidentEdit(null, description, category, subcategory, request.impact(), request.urgency());
 
-        IncidentRecord updated = servicenow(() -> store.edit(incident.sysId(), edit));
+        IncidentRecord updated = ServiceNowCalls.run(() -> store.edit(incident.sysId(), edit));
         auditService.record(caller.userId(), "INCIDENT_UPDATED", "INCIDENT", id,
                 "Priority is now " + updated.priority() + ", category " + updated.category());
         announce(updated, held.ref());
@@ -187,11 +184,11 @@ public class ServiceNowIncidentService implements IncidentApi {
             throw new ForbiddenException("Employees cannot add work notes");
         }
         String body = request.body().trim();
-        servicenow(() -> {
+        ServiceNowCalls.run(() -> {
             store.addComment(incident.sysId(), authorName(caller), request.type() == CommentType.WORK_NOTE, body);
             return null;
         });
-        List<CommentRecord> all = servicenow(() -> store.comments(incident.sysId()));
+        List<CommentRecord> all = ServiceNowCalls.run(() -> store.comments(incident.sysId()));
         // The comment just written is the newest one of its kind.
         CommentRecord saved = all.stream().filter(c -> c.workNote() == (request.type() == CommentType.WORK_NOTE)).reduce((a, b) -> b)
                 .orElse(new CommentRecord(java.time.LocalDateTime.now(), authorName(caller), request.type() == CommentType.WORK_NOTE, body));
@@ -329,7 +326,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         String newTeam = assignmentClient.teams().stream().filter(t -> t.id().equals(teamId)).map(AssignmentClient.TeamDto::name).findFirst()
                 .orElseThrow(() -> new BadRequestException("Team " + teamId + " does not exist"));
         Long oldTeamId = people.teamId(incident.teamName());
-        IncidentRecord moved = servicenow(() -> store.reassign(incident.sysId(), newTeam));
+        IncidentRecord moved = ServiceNowCalls.run(() -> store.reassign(incident.sysId(), newTeam));
         auditService.record(caller.userId(), "INCIDENT_REASSIGNED", "INCIDENT", id, "Team " + oldTeamId + " to team " + teamId);
         announce(moved, held.ref());
         return toResponse(moved, held.ref());
@@ -362,7 +359,7 @@ public class ServiceNowIncidentService implements IncidentApi {
             Transition resume = Transition.to(IncidentState.IN_PROGRESS);
             move(incident, notes.isEmpty() ? resume : resume.withComment(authorName(caller), text, true));
         } else if (!notes.isEmpty()) {
-            servicenow(() -> {
+            ServiceNowCalls.run(() -> {
                 store.addComment(incident.sysId(), authorName(caller), true, text);
                 return null;
             });
@@ -441,7 +438,7 @@ public class ServiceNowIncidentService implements IncidentApi {
 
     private Held load(Long id) {
         IncidentRef ref = refs.byId(id);
-        IncidentRecord record = servicenow(() -> store.find(ref.getSysId()))
+        IncidentRecord record = ServiceNowCalls.run(() -> store.find(ref.getSysId()))
                 .orElseThrow(() -> new NotFoundException("Incident", id));
         return new Held(record, ref);
     }
@@ -456,7 +453,7 @@ public class ServiceNowIncidentService implements IncidentApi {
     }
 
     private IncidentRecord move(IncidentRecord incident, Transition transition) {
-        return servicenow(() -> store.transition(incident.sysId(), transition));
+        return ServiceNowCalls.run(() -> store.transition(incident.sysId(), transition));
     }
 
     private static boolean isMe(String serviceNowId, JwtClaims caller) {
@@ -562,24 +559,4 @@ public class ServiceNowIncidentService implements IncidentApi {
                 held.ref().getMajorIncidentId(), r.sysId());
     }
 
-    // ---- ServiceNow failures become the usual errors
-
-    private <T> T servicenow(Supplier<T> call) {
-        try {
-            return call.get();
-        } catch (ServiceNowException e) {
-            throw translate(e);
-        }
-    }
-
-    private static ApiException translate(ServiceNowException e) {
-        return switch (e.kind()) {
-            case RULE_REFUSED -> new ConflictException(e.getMessage());
-            case NOT_FOUND -> new NotFoundException(e.getMessage());
-            case REJECTED_VALUE, BAD_REQUEST -> new BadRequestException(e.getMessage());
-            case UNREACHABLE -> new ServiceNowUnavailableException("ServiceNow did not answer. Try again in a moment.");
-            case UNAUTHORIZED, FORBIDDEN, SERVER_ERROR ->
-                    new ServiceNowUnavailableException("ServiceNow could not do this now (" + e.kind() + "). " + e.getMessage());
-        };
-    }
 }

@@ -28,7 +28,7 @@ import com.icc.majorincident.itsm.MajorIncidentStore.Declaration;
 import com.icc.majorincident.itsm.MajorIncidentStore.Filter;
 import com.icc.majorincident.itsm.MajorIncidentStore.PageResult;
 import com.icc.majorincident.itsm.MajorIncidentStore.TimelineRecord;
-import com.icc.servicenow.ServiceNowException;
+import com.icc.servicenow.ServiceNowCalls;
 import feign.FeignException;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -40,7 +40,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -82,7 +81,7 @@ public class MajorIncidentService {
         this.people = people;
         this.incidentClient = incidentClient;
         this.auditService = auditService;
-        this.counts = new RememberedValue<>("major-incident-counts", () -> servicenow(store::countByStatus), Duration.ofSeconds(15), Duration.ofMinutes(5));
+        this.counts = new RememberedValue<>("major-incident-counts", () -> ServiceNowCalls.run(store::countByStatus), Duration.ofSeconds(15), Duration.ofMinutes(5));
     }
 
     /** Asks ServiceNow for the counts when the service has started, so that the first dashboard does not wait for it. */
@@ -108,13 +107,13 @@ public class MajorIncidentService {
         String commanderSn = people.snOf(request.commanderId());
         String author = authorName(caller);
 
-        MajorIncidentRecord record = servicenow(() -> store.declare(incident.sysId(),
+        MajorIncidentRecord record = ServiceNowCalls.run(() -> store.declare(incident.sysId(),
                 new Declaration(request.summary().trim(), request.impactSummary().trim(), caller.sn(), commanderSn), author));
         MajorIncidentRef ref = refs.forRecord(record);
         incidentIdBySysId.put(record.sysId(), incident.id());
         // The incident keeps ICC's own link (the number of its major incident), as it always did.
         incidentClient.linkMajorIncident(incident.id(), new LinkRequest(ref.getId()));
-        servicenow(() -> {
+        ServiceNowCalls.run(() -> {
             store.addTimeline(record.sysId(), author, TimelineEntryType.STATUS_CHANGE, "Major incident declared for " + incident.number());
             return null;
         });
@@ -125,7 +124,7 @@ public class MajorIncidentService {
         return respond(new Held(ref, record));
     }
     public PageResponse<MajorIncidentResponse> list(String statusText, int page, int size) {
-        PageResult result = servicenow(() -> store.list(new Filter(parseStatus(statusText)), page, size));
+        PageResult result = ServiceNowCalls.run(() -> store.list(new Filter(parseStatus(statusText)), page, size));
         Map<String, MajorIncidentRef> keys = refs.forRecords(result.rows());
         Map<String, Long> incidentIds = incidentIdsOf(result.rows());
 
@@ -152,7 +151,7 @@ public class MajorIncidentService {
         if (held.record().status() == MajorIncidentStatus.CLOSED) {
             throw new ConflictException("Major incident " + id + " is CLOSED. No more updates can be added");
         }
-        servicenow(() -> {
+        ServiceNowCalls.run(() -> {
             store.addTimeline(held.record().sysId(), authorName(caller), TimelineEntryType.UPDATE, text.trim());
             return null;
         });
@@ -181,7 +180,7 @@ public class MajorIncidentService {
         };
         // The line is written BEFORE the move: a Closed incident takes no more notes in ServiceNow. If the move is refused, that is written too.
         String author = authorName(caller);
-        servicenow(() -> {
+        ServiceNowCalls.run(() -> {
             store.addTimeline(held.record().sysId(), author, TimelineEntryType.STATUS_CHANGE, "Status changed from " + current + " to " + requested);
             return null;
         });
@@ -235,7 +234,7 @@ public class MajorIncidentService {
     /** The major incident with this ICC id, as it is in ServiceNow now. One that is no longer accepted there is a 404 here too. */
     private Held current(Long id) {
         MajorIncidentRef ref = refs.byId(id);
-        MajorIncidentRecord record = servicenow(() -> store.find(ref.getSysId()))
+        MajorIncidentRecord record = ServiceNowCalls.run(() -> store.find(ref.getSysId()))
                 .orElseThrow(() -> new NotFoundException("Major incident", id));
         return new Held(ref, record);
     }
@@ -261,7 +260,7 @@ public class MajorIncidentService {
 
     /** The timeline has no ids of its own in ServiceNow: a line is numbered by its place (oldest first). */
     private List<TimelineEntryResponse> timelineOf(MajorIncidentRecord record) {
-        List<TimelineRecord> lines = servicenow(() -> store.timeline(record.sysId()));
+        List<TimelineRecord> lines = ServiceNowCalls.run(() -> store.timeline(record.sysId()));
         List<TimelineEntryResponse> answer = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             TimelineRecord line = lines.get(i);
@@ -297,24 +296,6 @@ public class MajorIncidentService {
         }
     }
 
-    private <T> T servicenow(Supplier<T> call) {
-        try {
-            return call.get();
-        } catch (ServiceNowException e) {
-            throw translate(e);
-        }
-    }
-
-    private static ApiException translate(ServiceNowException e) {
-        return switch (e.kind()) {
-            case RULE_REFUSED -> new ConflictException(e.getMessage());
-            case NOT_FOUND -> new NotFoundException(e.getMessage());
-            case REJECTED_VALUE, BAD_REQUEST -> new BadRequestException(e.getMessage());
-            case UNREACHABLE -> new ServiceNowUnavailableException("ServiceNow did not answer. Try again in a moment.");
-            case UNAUTHORIZED, FORBIDDEN, SERVER_ERROR ->
-                    new ServiceNowUnavailableException("ServiceNow could not do this now (" + e.kind() + "). " + e.getMessage());
-        };
-    }
 
     /** An answer of the Incident service (its refusal says why) becomes the same kind of error here. */
     private static ApiException translate(FeignException e) {

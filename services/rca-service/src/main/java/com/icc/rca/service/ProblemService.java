@@ -2,7 +2,6 @@ package com.icc.rca.service;
 
 import com.icc.common.audit.AuditService;
 import com.icc.common.cache.RememberedValue;
-import com.icc.common.error.ApiException;
 import com.icc.common.error.BadRequestException;
 import com.icc.common.error.ConflictException;
 import com.icc.common.error.NotFoundException;
@@ -30,7 +29,6 @@ import com.icc.rca.entity.ProblemIncident;
 import com.icc.rca.entity.ProblemRef;
 import com.icc.rca.entity.ProblemStatus;
 import com.icc.rca.entity.ResolutionCode;
-import com.icc.common.error.ServiceNowUnavailableException;
 import com.icc.rca.itsm.ProblemRecord;
 import com.icc.rca.itsm.ProblemStore;
 import com.icc.rca.itsm.ProblemStore.ActionData;
@@ -41,7 +39,7 @@ import com.icc.rca.itsm.ProblemStore.ProblemEdit;
 import com.icc.rca.mapper.ProblemMapper;
 import com.icc.rca.dao.CorrectiveActionDao;
 import com.icc.rca.dao.ProblemIncidentDao;
-import com.icc.servicenow.ServiceNowException;
+import com.icc.servicenow.ServiceNowCalls;
 import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -423,24 +421,7 @@ public class ProblemService {
     }
 
     private <T> T servicenow(Supplier<T> call) {
-        try {
-            return call.get();
-        } catch (ServiceNowException e) {
-            // A refusal is an answer for the screen, not an error of ICC, but the reason is written down so it can be found afterwards.
-            log.warn("ServiceNow answered {} ({}): {}", e.status(), e.kind(), e.getMessage());
-            throw translate(e);
-        }
-    }
-
-    private static ApiException translate(ServiceNowException e) {
-        return switch (e.kind()) {
-            case RULE_REFUSED -> new ConflictException(e.getMessage());
-            case NOT_FOUND -> new NotFoundException(e.getMessage());
-            case REJECTED_VALUE, BAD_REQUEST -> new BadRequestException(e.getMessage());
-            case UNREACHABLE -> new ServiceNowUnavailableException("ServiceNow did not answer. Try again in a moment.");
-            case UNAUTHORIZED, FORBIDDEN, SERVER_ERROR ->
-                    new ServiceNowUnavailableException("ServiceNow could not do this now (" + e.kind() + "). " + e.getMessage());
-        };
+        return ServiceNowCalls.run(call, log);
     }
 
     private String requireText(String text, String field) {
