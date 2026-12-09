@@ -32,7 +32,6 @@ import com.icc.incident.dao.IncidentCommentDao;
 import com.icc.incident.dao.IncidentDao;
 import com.icc.incident.repository.IncidentScope;
 import com.icc.incident.repository.IncidentSpecifications;
-import feign.FeignException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -80,7 +79,7 @@ public class IncidentService implements IncidentApi {
     public IncidentResponse create(CreateIncidentRequest request, JwtClaims caller) {
         String category = IncidentCategories.require(request.category());
         int priority = priorityCalculator.calculate(request.impact(), request.urgency());
-        Long teamId = resolveTeam(category);
+        Long teamId = IncidentRules.resolveTeam(assignmentClient, category);
 
         Incident incident = new Incident(request.shortDescription().trim(), request.description().trim(),
                 category, request.impact(), request.urgency(), priority, caller.userId(), teamId);
@@ -109,7 +108,7 @@ public class IncidentService implements IncidentApi {
         if (caller.role() == Role.EMPLOYEE && scope != IncidentScope.MINE) {
             throw new ForbiddenException("Employees can only list their own incidents");
         }
-        IncidentState state = parseState(stateText);
+        IncidentState state = IncidentRules.parseState(stateText);
 
         Page<Incident> result = incidentDao.findAll(
                 IncidentSpecifications.matching(scope, state, text, caller),
@@ -431,14 +430,6 @@ public class IncidentService implements IncidentApi {
         }
     }
 
-    private Long resolveTeam(String category) {
-        try {
-            return assignmentClient.resolve(category).teamId();
-        } catch (FeignException.NotFound e) {
-            throw new BadRequestException("No team handles category " + category);
-        }
-    }
-
     private Incident find(Long id) {
         return incidentDao.findById(id).orElseThrow(() -> new NotFoundException("Incident", id));
     }
@@ -452,27 +443,12 @@ public class IncidentService implements IncidentApi {
         return incident;
     }
 
-    private void requireAssignee(Incident incident, JwtClaims caller, String action) {
-        if (!Objects.equals(incident.getAssignedToId(), caller.userId())) {
-            throw new ForbiddenException("Only the engineer working on the incident can " + action);
-        }
-    }
 
     private void requireState(Incident incident, String action, IncidentState required) {
-        if (incident.getState() != required) {
-            throw new ConflictException("Incident " + incident.getNumber() + " is " + incident.getState()
-                    + ". It can only be " + action + " from " + required);
-        }
+        IncidentRules.requireState(incident.getNumber(), incident.getState(), action, required);
     }
 
-    private IncidentState parseState(String text) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        try {
-            return IncidentState.valueOf(text.trim().toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Unknown state " + text);
-        }
+    private void requireAssignee(Incident incident, JwtClaims caller, String action) {
+        IncidentRules.requireAssignee(Objects.equals(incident.getAssignedToId(), caller.userId()), action);
     }
 }

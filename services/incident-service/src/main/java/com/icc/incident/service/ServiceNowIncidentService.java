@@ -35,7 +35,6 @@ import com.icc.incident.itsm.IncidentStore.PageResult;
 import com.icc.incident.itsm.IncidentStore.Transition;
 import com.icc.incident.repository.IncidentScope;
 import com.icc.servicenow.ServiceNowCalls;
-import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -91,7 +90,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         String category = IncidentCategories.require(request.category());
         String subcategory = IncidentCategories.requireSubcategory(category, request.subcategory());
         String callerSn = requireSn(caller);
-        Long teamId = resolveTeam(category);
+        Long teamId = IncidentRules.resolveTeam(assignmentClient, category);
         String teamName = people.teamName(teamId);
         if (teamName == null) {
             throw new BadRequestException("Team " + teamId + " is not known");
@@ -113,7 +112,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         if (caller.role() == Role.EMPLOYEE && scope != IncidentScope.MINE) {
             throw new ForbiddenException("Employees can only list their own incidents");
         }
-        IncidentState state = parseState(stateText);
+        IncidentState state = IncidentRules.parseState(stateText);
         String callerSn = scope == IncidentScope.ALL ? caller.sn() : requireSn(caller);
         String teamName = scope == IncidentScope.ASSIGNED && caller.teamId() != null ? people.teamName(caller.teamId()) : null;
 
@@ -477,41 +476,18 @@ public class ServiceNowIncidentService implements IncidentApi {
         }
     }
 
-    private static void requireAssignee(IncidentRecord incident, JwtClaims caller, String action) {
-        if (!isMe(incident.assignedToSn(), caller)) {
-            throw new ForbiddenException("Only the engineer working on the incident can " + action);
-        }
-    }
-
-    private static void requireState(IncidentRecord incident, String action, IncidentState required) {
-        if (incident.state() != required) {
-            throw new ConflictException("Incident " + incident.number() + " is " + incident.state() + ". It can only be " + action + " from " + required);
-        }
-    }
-
     /** A comment is written with the name of the person (every ICC comment is saved by the integration user). */
     private String authorName(JwtClaims caller) {
         String name = people.nameOf(caller.userId());
         return name != null ? name : caller.username();
     }
 
-    private Long resolveTeam(String category) {
-        try {
-            return assignmentClient.resolve(category).teamId();
-        } catch (FeignException.NotFound e) {
-            throw new BadRequestException("No team handles category " + category);
-        }
+    private static void requireState(IncidentRecord incident, String action, IncidentState required) {
+        IncidentRules.requireState(incident.number(), incident.state(), action, required);
     }
 
-    private static IncidentState parseState(String text) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        try {
-            return IncidentState.valueOf(text.trim().toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Unknown state " + text);
-        }
+    private static void requireAssignee(IncidentRecord incident, JwtClaims caller, String action) {
+        IncidentRules.requireAssignee(isMe(incident.assignedToSn(), caller), action);
     }
 
     // ---- answers
