@@ -1,7 +1,7 @@
 package com.icc.rca.controller;
 
 import com.icc.rca.dto.ProblemStatsResponse;
-import com.icc.rca.service.ProblemService;
+import com.icc.rca.service.ProblemStatsService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -12,9 +12,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/internal/problems")
 public class InternalProblemController {
 
-    private final ProblemService service;
+    private final ProblemStatsService service;
 
-    public InternalProblemController(ProblemService service) {
+    public InternalProblemController(ProblemStatsService service) {
         this.service = service;
     }
 

@@ -89,12 +89,18 @@ class ProblemServiceTest {
     private AuditService auditService;
 
     private ProblemService service;
+    private CorrectiveActionService actions;
+    private ProblemStatsService stats;
     private final JwtClaims admin = new JwtClaims(1L, "vinod.kumar", Role.ADMIN, null, "sn-vinod");
 
     @BeforeEach
     void setUp() {
-        service = new ProblemService(store, refs, people, actionDao, linkDao, incidentClient,
-                majorIncidentClient, new ProblemMapper(), auditService);
+        ProblemMapper mapper = new ProblemMapper();
+        ProblemLookup lookup = new ProblemLookup(store, refs, people, mapper);
+        actions = new CorrectiveActionService(actionDao, refs, lookup, mapper, auditService);
+        stats = new ProblemStatsService(store, actionDao);
+        service = new ProblemService(store, refs, people, lookup, new ProblemIncidents(linkDao, incidentClient, majorIncidentClient),
+                actions, stats, mapper, auditService);
         ProblemRef ref = ref(7L, "p7", "PRB0040020");
         when(refs.byId(7L)).thenReturn(ref);
         when(refs.forRecord(any())).thenAnswer(i -> {
@@ -377,7 +383,7 @@ class ProblemServiceTest {
 
         assertThrows(ConflictException.class, () -> service.update(7L, new UpdateProblemRequest(1, null, null, null, null, null, null), admin));
         assertThrows(ConflictException.class,
-                () -> service.addAction(7L, new AddActionRequest("x", 3L, LocalDate.now().plusDays(1)), admin));
+                () -> actions.addAction(7L, new AddActionRequest("x", 3L, LocalDate.now().plusDays(1)), admin));
         verify(store, never()).edit(any(), any());
     }
 
@@ -401,13 +407,13 @@ class ProblemServiceTest {
         when(store.countByStatus()).thenReturn(Map.of(ProblemStatus.NEW, 2L, ProblemStatus.CLOSED, 3L));
         when(actionDao.countByStatus(ActionStatus.OPEN)).thenReturn(4L);
 
-        ProblemStatsResponse stats = service.stats();
+        ProblemStatsResponse result = stats.stats();
 
-        assertEquals(5, stats.total());
-        assertEquals(2, stats.open());
-        assertEquals(4, stats.openActions());
-        assertEquals(2L, stats.byStatus().get("NEW"));
-        assertTrue(!stats.byStatus().containsKey("ASSESS"));
+        assertEquals(5, result.total());
+        assertEquals(2, result.open());
+        assertEquals(4, result.openActions());
+        assertEquals(2L, result.byStatus().get("NEW"));
+        assertTrue(!result.byStatus().containsKey("ASSESS"));
     }
 
     @Test
@@ -415,12 +421,12 @@ class ProblemServiceTest {
         when(store.countByStatus()).thenReturn(Map.of(ProblemStatus.NEW, 2L));
         when(store.press(eq("p7"), eq(ProblemAction.CONFIRM), any())).thenReturn(record("p7", ProblemStatus.ROOT_CAUSE_ANALYSIS));
 
-        service.stats();
-        service.stats();
+        stats.stats();
+        stats.stats();
         verify(store, org.mockito.Mockito.times(1)).countByStatus();
 
         service.confirm(7L, admin);
-        service.stats();
+        stats.stats();
         verify(store, org.mockito.Mockito.times(2)).countByStatus();
     }
 }

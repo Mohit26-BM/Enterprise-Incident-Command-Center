@@ -16,6 +16,7 @@ import com.icc.rca.dto.ProblemDetailResponse;
 import com.icc.rca.dto.ProblemResponse;
 import com.icc.rca.dto.UpdateActionRequest;
 import com.icc.rca.dto.UpdateProblemRequest;
+import com.icc.rca.service.CorrectiveActionService;
 import com.icc.rca.service.ProblemService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -48,10 +49,12 @@ public class ProblemController {
     private static final String ADMIN = "hasRole('ADMIN')";
 
     private final ProblemService service;
+    private final CorrectiveActionService actionService;
     private final AuditService auditService;
 
-    public ProblemController(ProblemService service, AuditService auditService) {
+    public ProblemController(ProblemService service, CorrectiveActionService actionService, AuditService auditService) {
         this.service = service;
+        this.actionService = actionService;
         this.auditService = auditService;
     }
 
@@ -99,7 +102,7 @@ public class ProblemController {
     @ResponseStatus(HttpStatus.CREATED)
     public ActionResponse addAction(@PathVariable Long id, @Valid @RequestBody AddActionRequest request,
                                     @AuthenticationPrincipal JwtClaims caller) {
-        return service.addAction(id, request, caller);
+        return actionService.addAction(id, request, caller);
     }
 
     @PatchMapping("/{id}/actions/{actionId}")
@@ -107,7 +110,7 @@ public class ProblemController {
     public ActionResponse updateAction(@PathVariable Long id, @PathVariable Long actionId,
                                        @Valid @RequestBody UpdateActionRequest request,
                                        @AuthenticationPrincipal JwtClaims caller) {
-        return service.updateAction(id, actionId, request.status(), caller);
+        return actionService.updateAction(id, actionId, request.status(), caller);
     }
 
     // The steps of a problem: one URL per button (D31). Which one is allowed now is decided in the service.
