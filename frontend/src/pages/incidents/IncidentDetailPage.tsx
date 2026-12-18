@@ -10,7 +10,12 @@ import { ActivityEntry, FormRow, RecordForm, RecordHeader } from '../../componen
 import { DeclareDialog } from '../major/DeclareDialog';
 import { noteText } from './noteText';
 import { canDeclare } from '../major/rules';
-import { CancelIncidentDialog, EditDialog, HoldDialog, ReassignDialog, ReopenDialog, ResolveDialog } from './IncidentDialogs';
+import { CancelIncidentDialog } from './dialogs/CancelIncidentDialog';
+import { EditDialog } from './dialogs/EditDialog';
+import { HoldDialog } from './dialogs/HoldDialog';
+import { ReassignDialog } from './dialogs/ReassignDialog';
+import { ReopenDialog } from './dialogs/ReopenDialog';
+import { ResolveDialog } from './dialogs/ResolveDialog';
 import { HOLD_REASON_LABEL, LEVELS, PRIORITY_LABEL, STATE_LABEL, canAccept, canCancel, canClose, canComment, canEdit, canHold, canReassign, canReopen, canResolve, canResume, canWriteWorkNote } from './rules';
 
 const levelLabel = (value: number) => LEVELS.find((l) => l.value === value)?.label ?? String(value);

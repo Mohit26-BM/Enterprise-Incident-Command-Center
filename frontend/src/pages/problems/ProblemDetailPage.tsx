@@ -28,7 +28,12 @@ import { useAuth } from '../../auth/AuthContext';
 import { ActionStatusChip, ErrorAlert, MajorStatusChip, PriorityChip, ProblemStatusChip, StateChip, formatDateTime } from '../../components/common';
 import { FormRow, RecordForm, RecordHeader, StatusBar } from '../../components/record';
 import { LEVELS, PRIORITY_LABEL } from '../incidents/rules';
-import { AcceptRiskDialog, AssessDialog, ConfirmStepDialog, DuplicateDialog, EditProblemDialog, FixDialog } from './ProblemDialogs';
+import { AcceptRiskDialog } from './dialogs/AcceptRiskDialog';
+import { AssessDialog } from './dialogs/AssessDialog';
+import { ConfirmStepDialog } from './dialogs/ConfirmStepDialog';
+import { DuplicateDialog } from './dialogs/DuplicateDialog';
+import { EditProblemDialog } from './dialogs/EditProblemDialog';
+import { FixDialog } from './dialogs/FixDialog';
 import { FORWARD_STEPS, PROBLEM_STATUSES, PROBLEM_STATUS_LABEL, RESOLUTION_LABEL, STEP_LABEL, canAddAction, canEditProblem, canRunProblems, stepsFor } from './rules';
 
 /** Today as yyyy-mm-dd in the user's own time zone (the due date of an action may not be in the past). */
