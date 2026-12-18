@@ -8,9 +8,6 @@ import com.icc.incident.dto.CreateIncidentRequest;
 import com.icc.incident.dto.HoldRequest;
 import com.icc.incident.dto.IncidentDetailResponse;
 import com.icc.incident.dto.IncidentResponse;
-import com.icc.incident.dto.InternalIncidentResponse;
-import com.icc.incident.dto.MajorIncidentMoveRequest;
-import com.icc.incident.dto.ProblemClosedRequest;
 import com.icc.incident.dto.ReopenRequest;
 import com.icc.incident.dto.ResolveRequest;
 import com.icc.incident.dto.UpdateIncidentRequest;
@@ -18,7 +15,8 @@ import com.icc.incident.dto.UpdateIncidentRequest;
 /**
  * What the controllers need from the incident logic (D44). Two implementations, chosen by icc.incident.store:
  * IncidentService (the incident is in this service's own MySQL table, the default) and ServiceNowIncidentService
- * (the incident is in ServiceNow). The screens and the other services see no difference.
+ * (the incident is in ServiceNow). The screens and the other services see no difference. What the other services ask of an
+ * incident is in InternalIncidentApi.
  */
 public interface IncidentApi {
 
@@ -48,12 +46,4 @@ public interface IncidentApi {
 
     IncidentResponse reassign(Long id, Long teamId, JwtClaims caller);
 
-    InternalIncidentResponse getInternal(Long id);
-
-    InternalIncidentResponse problemClosed(Long id, ProblemClosedRequest request, JwtClaims caller);
-
-    void linkMajorIncident(Long id, Long majorIncidentId, JwtClaims caller);
-
-    /** The incident follows its major incident (D48): New to In Progress, then Resolved, then Closed. Only when the incidents live in ServiceNow. */
-    InternalIncidentResponse moveForMajorIncident(Long id, MajorIncidentMoveRequest request, JwtClaims caller);
 }

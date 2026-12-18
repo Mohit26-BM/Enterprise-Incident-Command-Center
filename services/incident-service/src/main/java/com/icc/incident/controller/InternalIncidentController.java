@@ -6,7 +6,7 @@ import com.icc.incident.dto.InternalIncidentResponse;
 import com.icc.incident.dto.MajorIncidentLinkRequest;
 import com.icc.incident.dto.MajorIncidentMoveRequest;
 import com.icc.incident.dto.ProblemClosedRequest;
-import com.icc.incident.service.IncidentApi;
+import com.icc.incident.service.InternalIncidentApi;
 import com.icc.incident.service.IncidentStatsApi;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -37,10 +37,10 @@ public class InternalIncidentController {
     /** The major incident moved (the Major Incident service moves the incident). */
     private static final String MAJOR_MOVED = "hasAnyRole('SUPPORT_ENGINEER', 'MAJOR_INCIDENT_MANAGER')";
 
-    private final IncidentApi incidentService;
+    private final InternalIncidentApi incidentService;
     private final IncidentStatsApi statsService;
 
-    public InternalIncidentController(IncidentApi incidentService, IncidentStatsApi statsService) {
+    public InternalIncidentController(InternalIncidentApi incidentService, IncidentStatsApi statsService) {
         this.incidentService = incidentService;
         this.statsService = statsService;
     }

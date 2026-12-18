@@ -16,8 +16,6 @@ import com.icc.incident.dto.CreateIncidentRequest;
 import com.icc.incident.dto.HoldRequest;
 import com.icc.incident.dto.IncidentDetailResponse;
 import com.icc.incident.dto.IncidentResponse;
-import com.icc.incident.dto.MajorIncidentMoveRequest;
-import com.icc.incident.dto.ProblemClosedRequest;
 import com.icc.incident.dto.ReopenRequest;
 import com.icc.incident.dto.ResolveRequest;
 import com.icc.incident.dto.UpdateIncidentRequest;
@@ -93,7 +91,7 @@ class ServiceNowIncidentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ServiceNowIncidentService(store, refs, people, assignmentClient, auditService, events,
+        service = new ServiceNowIncidentService(store, refs, people, assignmentClient, auditService, new IncidentLookup(store, refs, events),
                 new IncidentAnswers(people));
         lenient().when(people.teamId("Network")).thenReturn(2L);
         lenient().when(people.teamName(2L)).thenReturn("Network");
@@ -504,120 +502,6 @@ class ServiceNowIncidentServiceTest {
 
         assertEquals(IncidentState.NEW, response.state());
         assertThrows(BadRequestException.class, () -> service.reassign(5L, 99L, engineer));
-    }
-
-    // ------------------------------------------------------------------ for the other services
-
-    @Test
-    void getInternal_answersWithTheIdTheyKnow_andTheMajorIncidentLink() {
-        given(incident(IncidentState.IN_PROGRESS, "sn-sai"));
-        IncidentRef linked = ref(5L, "s1", "INC0010007");
-        linked.setMajorIncidentId(24L);
-        when(refs.byId(5L)).thenReturn(linked);
-
-        var internal = service.getInternal(5L);
-
-        assertEquals(5L, internal.id());
-        assertEquals("INC0010007", internal.number());
-        assertEquals("IN_PROGRESS", internal.state());
-        assertEquals(24L, internal.majorIncidentId());
-    }
-
-    @Test
-    void problemClosed_wakesAnIncidentThatWasOnHold_andAddsTheCloseNotes() {
-        given(incident(IncidentState.ON_HOLD, "sn-sai"));
-
-        service.problemClosed(5L, new ProblemClosedRequest("PRB0000032", "Router replaced"), admin);
-
-        Transition move = moveSent();
-        assertEquals(IncidentState.IN_PROGRESS, move.target());
-        assertTrue(move.comment().contains("PRB0000032"));
-        assertTrue(move.comment().contains("Router replaced"));
-        assertEquals(true, move.commentIsWorkNote());
-    }
-
-    @Test
-    void problemClosed_onAFinishedIncident_changesNothing() {
-        given(incident(IncidentState.CLOSED, "sn-sai"));
-
-        service.problemClosed(5L, new ProblemClosedRequest("PRB0000032", "x"), admin);
-
-        verify(store, never()).transition(anyString(), any());
-        verify(store, never()).addComment(anyString(), any(), anyBoolean(), anyString());
-    }
-
-    @Test
-    void moveForMajorIncident_startsANewIncident_withTheCommanderAsAssignee() {
-        given(incident(IncidentState.NEW, null));
-
-        service.moveForMajorIncident(5L, new MajorIncidentMoveRequest("IN_PROGRESS", "sn-ananya", null), admin);
-
-        Transition move = moveSent();
-        assertEquals(IncidentState.IN_PROGRESS, move.target());
-        assertEquals("sn-ananya", move.assigneeSn());
-    }
-
-    @Test
-    void moveForMajorIncident_withoutACommander_makesTheCallerTheAssignee() {
-        given(incident(IncidentState.NEW, null));
-
-        service.moveForMajorIncident(5L, new MajorIncidentMoveRequest("IN_PROGRESS", null, null), admin);
-
-        assertEquals("sn-mohit", moveSent().assigneeSn());
-    }
-
-    @Test
-    void moveForMajorIncident_resolves_withTheCodeSolutionProvided_andTheNotes() {
-        given(incident(IncidentState.IN_PROGRESS, "sn-sai"));
-
-        service.moveForMajorIncident(5L, new MajorIncidentMoveRequest("RESOLVED", null, " Switch replaced "), admin);
-
-        Transition move = moveSent();
-        assertEquals(IncidentState.RESOLVED, move.target());
-        assertEquals("Solution provided", move.resolutionCode());
-        assertEquals("Switch replaced", move.resolutionNotes());
-    }
-
-    @Test
-    void moveForMajorIncident_resolvesWithADefaultNote_whenNoneIsGiven() {
-        given(incident(IncidentState.IN_PROGRESS, "sn-sai"));
-
-        service.moveForMajorIncident(5L, new MajorIncidentMoveRequest("RESOLVED", null, "  "), admin);
-
-        assertEquals("The major incident was resolved", moveSent().resolutionNotes());
-    }
-
-    @Test
-    void moveForMajorIncident_closesOnlyAResolvedIncident() {
-        given(incident(IncidentState.IN_PROGRESS, "sn-sai"));
-        assertThrows(ConflictException.class, () -> service.moveForMajorIncident(5L, new MajorIncidentMoveRequest("CLOSED", null, null), admin));
-        verify(store, never()).transition(anyString(), any());
-
-        given(incident(IncidentState.RESOLVED, "sn-sai"));
-        service.moveForMajorIncident(5L, new MajorIncidentMoveRequest("CLOSED", null, null), admin);
-        assertEquals(IncidentState.CLOSED, moveSent().target());
-    }
-
-    @Test
-    void moveForMajorIncident_refusesTheMovesThatDoNotFit() {
-        given(incident(IncidentState.RESOLVED, "sn-sai"));
-        assertThrows(ConflictException.class, () -> service.moveForMajorIncident(5L, new MajorIncidentMoveRequest("IN_PROGRESS", null, null), admin));
-        assertThrows(ConflictException.class, () -> service.moveForMajorIncident(5L, new MajorIncidentMoveRequest("RESOLVED", null, "x"), admin));
-        assertThrows(BadRequestException.class, () -> service.moveForMajorIncident(5L, new MajorIncidentMoveRequest("ON_HOLD", null, null), admin));
-        assertThrows(BadRequestException.class, () -> service.moveForMajorIncident(5L, new MajorIncidentMoveRequest("FLYING", null, null), admin));
-        verify(store, never()).transition(anyString(), any());
-    }
-
-    @Test
-    void linkMajorIncident_isKeptInTheKeyTable_andAnIncidentHasAtMostOne() {
-        IncidentRef linked = ref(5L, "s1", "INC0010007");
-        when(refs.byId(5L)).thenReturn(linked);
-
-        service.linkMajorIncident(5L, 24L, admin);
-        verify(refs).link(linked, 24L);
-
-        linked.setMajorIncidentId(24L);
-        assertThrows(ConflictException.class, () -> service.linkMajorIncident(5L, 25L, admin));
     }
 
     // ------------------------------------------------------------------ when ServiceNow says no, or does not answer

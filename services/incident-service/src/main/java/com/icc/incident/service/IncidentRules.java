@@ -3,6 +3,7 @@ package com.icc.incident.service;
 import com.icc.common.error.BadRequestException;
 import com.icc.common.error.ConflictException;
 import com.icc.common.error.ForbiddenException;
+import com.icc.common.jwt.JwtClaims;
 import com.icc.incident.client.AssignmentClient;
 import com.icc.incident.entity.IncidentState;
 import feign.FeignException;
@@ -49,5 +50,10 @@ public final class IncidentRules {
         } catch (FeignException.NotFound e) {
             throw new BadRequestException("No team handles category " + category);
         }
+    }
+
+    /** A comment is written with the name of the person (every ICC comment is saved by the integration user); the login name when no name is known. */
+    public static String authorName(String knownName, JwtClaims caller) {
+        return knownName != null ? knownName : caller.username();
     }
 }

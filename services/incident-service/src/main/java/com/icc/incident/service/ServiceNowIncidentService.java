@@ -15,9 +15,6 @@ import com.icc.incident.dto.CreateIncidentRequest;
 import com.icc.incident.dto.HoldRequest;
 import com.icc.incident.dto.IncidentDetailResponse;
 import com.icc.incident.dto.IncidentResponse;
-import com.icc.incident.dto.InternalIncidentResponse;
-import com.icc.incident.dto.MajorIncidentMoveRequest;
-import com.icc.incident.dto.ProblemClosedRequest;
 import com.icc.incident.dto.ReopenRequest;
 import com.icc.incident.dto.ResolveRequest;
 import com.icc.incident.dto.UpdateIncidentRequest;
@@ -26,6 +23,7 @@ import com.icc.incident.entity.HoldReason;
 import com.icc.incident.entity.IncidentRef;
 import com.icc.incident.entity.IncidentState;
 import com.icc.incident.itsm.IncidentRecord;
+import com.icc.incident.service.IncidentLookup.Held;
 import com.icc.incident.itsm.IncidentStore;
 import com.icc.incident.itsm.IncidentStore.CommentRecord;
 import com.icc.incident.itsm.IncidentStore.Filter;
@@ -44,7 +42,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import com.icc.incident.dto.IncidentChangedEvent;
 
 /**
  * The incident logic when the incident lives in ServiceNow (D44). Active when icc.incident.store=servicenow.
@@ -56,6 +53,7 @@ import com.icc.incident.dto.IncidentChangedEvent;
  *       friendly message as before and stop a wrong move (for example an accept of an incident somebody else has already accepted)
  *       before it is sent; a refusal that comes from ServiceNow is passed on as a conflict with its own reason.</li>
  * </ul>
+ * What the other services ask of an incident is in ServiceNowInternalIncidentService.
  * The incident's numeric id is the key kept in incident_ref (IncidentRefService); the people and teams are found by PeopleDirectory.
  */
 @Service
@@ -69,18 +67,18 @@ public class ServiceNowIncidentService implements IncidentApi {
     private final PeopleDirectory people;
     private final AssignmentClient assignmentClient;
     private final AuditService auditService;
-    private final IncidentEventBroadcaster events;
+    private final IncidentLookup lookup;
     private final IncidentAnswers answers;
 
     public ServiceNowIncidentService(IncidentStore store, IncidentRefService refs, PeopleDirectory people,
-                                     AssignmentClient assignmentClient, AuditService auditService, IncidentEventBroadcaster events,
+                                     AssignmentClient assignmentClient, AuditService auditService, IncidentLookup lookup,
                                      IncidentAnswers answers) {
         this.store = store;
         this.refs = refs;
         this.people = people;
         this.assignmentClient = assignmentClient;
         this.auditService = auditService;
-        this.events = events;
+        this.lookup = lookup;
         this.answers = answers;
     }
 
@@ -103,7 +101,7 @@ public class ServiceNowIncidentService implements IncidentApi {
 
         auditService.record(caller.userId(), "INCIDENT_CREATED", "INCIDENT", ref.getId(),
                 "Priority " + created.priority() + ", category " + category + ", team " + teamId);
-        announce(created, ref);
+        lookup.announce(created, ref);
         return answers.toResponse(created, ref);
     }
 
@@ -144,7 +142,7 @@ public class ServiceNowIncidentService implements IncidentApi {
 
     @Override
     public IncidentResponse update(Long id, UpdateIncidentRequest request, JwtClaims caller) {
-        Held held = load(id);
+        Held held = lookup.load(id);
         IncidentRecord incident = held.record();
         if (!incident.state().isOpen()) {
             throw new ConflictException("Incident " + incident.number() + " is " + incident.state() + " and can no longer be edited");
@@ -168,7 +166,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         IncidentRecord updated = ServiceNowCalls.run(() -> store.edit(incident.sysId(), edit));
         auditService.record(caller.userId(), "INCIDENT_UPDATED", "INCIDENT", id,
                 "Priority is now " + updated.priority() + ", category " + updated.category());
-        announce(updated, held.ref());
+        lookup.announce(updated, held.ref());
         return answers.toResponse(updated, held.ref());
     }
 
@@ -192,7 +190,7 @@ public class ServiceNowIncidentService implements IncidentApi {
         // The comment just written is the newest one of its kind.
         CommentRecord saved = all.stream().filter(c -> c.workNote() == (request.type() == CommentType.WORK_NOTE)).reduce((a, b) -> b)
                 .orElse(new CommentRecord(java.time.LocalDateTime.now(), authorName(caller), request.type() == CommentType.WORK_NOTE, body));
-        announce(incident, held.ref());
+        lookup.announce(incident, held.ref());
         return new CommentResponse((long) all.size(), id, request.type(), body, caller.userId(), saved.time());
     }
 
@@ -201,19 +199,19 @@ public class ServiceNowIncidentService implements IncidentApi {
     /** NEW to IN_PROGRESS. The engineer must belong to the team the incident is assigned to. */
     @Override
     public IncidentResponse accept(Long id, JwtClaims caller) {
-        Held held = load(id);
+        Held held = lookup.load(id);
         IncidentRecord incident = held.record();
         requireState(incident, "accepted", IncidentState.NEW);
         requireTeam(incident, caller);
-        IncidentRecord moved = move(incident, Transition.to(IncidentState.IN_PROGRESS).withAssignee(requireSn(caller)));
+        IncidentRecord moved = lookup.move(incident, Transition.to(IncidentState.IN_PROGRESS).withAssignee(requireSn(caller)));
         auditService.record(caller.userId(), "INCIDENT_ACCEPTED", "INCIDENT", id, null);
-        announce(moved, held.ref());
+        lookup.announce(moved, held.ref());
         return answers.toResponse(moved, held.ref());
     }
 
     @Override
     public IncidentResponse hold(Long id, HoldRequest request, JwtClaims caller) {
-        Held held = load(id);
+        Held held = lookup.load(id);
         IncidentRecord incident = held.record();
         requireState(incident, "put on hold", IncidentState.IN_PROGRESS);
         requireAssignee(incident, caller, "put the incident on hold");
@@ -226,41 +224,41 @@ public class ServiceNowIncidentService implements IncidentApi {
             // Waiting for the caller: the caller must see the comment. Any other reason: an internal work note.
             hold = hold.withComment(authorName(caller), comment, request.reason() != HoldReason.AWAITING_CALLER);
         }
-        IncidentRecord moved = move(incident, hold);
+        IncidentRecord moved = lookup.move(incident, hold);
         auditService.record(caller.userId(), "INCIDENT_HELD", "INCIDENT", id, "Reason " + request.reason());
-        announce(moved, held.ref());
+        lookup.announce(moved, held.ref());
         return answers.toResponse(moved, held.ref());
     }
 
     @Override
     public IncidentResponse resume(Long id, JwtClaims caller) {
-        Held held = load(id);
+        Held held = lookup.load(id);
         IncidentRecord incident = held.record();
         requireState(incident, "resumed", IncidentState.ON_HOLD);
         requireAssignee(incident, caller, "resume the incident");
-        IncidentRecord moved = move(incident, Transition.to(IncidentState.IN_PROGRESS));
+        IncidentRecord moved = lookup.move(incident, Transition.to(IncidentState.IN_PROGRESS));
         auditService.record(caller.userId(), "INCIDENT_RESUMED", "INCIDENT", id, null);
-        announce(moved, held.ref());
+        lookup.announce(moved, held.ref());
         return answers.toResponse(moved, held.ref());
     }
 
     @Override
     public IncidentResponse cancel(Long id, JwtClaims caller) {
-        Held held = load(id);
+        Held held = lookup.load(id);
         IncidentRecord incident = held.record();
         if (!incident.state().isOpen()) {
             throw new ConflictException("Incident " + incident.number() + " is " + incident.state() + ". Only an open incident can be cancelled");
         }
         requireTeam(incident, caller);
-        IncidentRecord moved = move(incident, Transition.to(IncidentState.CANCELLED));
+        IncidentRecord moved = lookup.move(incident, Transition.to(IncidentState.CANCELLED));
         auditService.record(caller.userId(), "INCIDENT_CANCELLED", "INCIDENT", id, null);
-        announce(moved, held.ref());
+        lookup.announce(moved, held.ref());
         return answers.toResponse(moved, held.ref());
     }
 
     @Override
     public IncidentResponse resolve(Long id, ResolveRequest request, JwtClaims caller) {
-        Held held = load(id);
+        Held held = lookup.load(id);
         IncidentRecord incident = held.record();
         requireState(incident, "resolved", IncidentState.IN_PROGRESS);
         if (!isMe(incident.assignedToSn(), caller)) {
@@ -268,21 +266,21 @@ public class ServiceNowIncidentService implements IncidentApi {
         }
         // Checked before anything is sent: it must be one of the fixed values (D36).
         String code = ResolutionCodes.require(request.resolutionCode());
-        IncidentRecord moved = move(incident, Transition.to(IncidentState.RESOLVED).withResolution(code, request.resolutionNotes().trim()));
+        IncidentRecord moved = lookup.move(incident, Transition.to(IncidentState.RESOLVED).withResolution(code, request.resolutionNotes().trim()));
         auditService.record(caller.userId(), "INCIDENT_RESOLVED", "INCIDENT", id, "Resolution code " + code);
-        announce(moved, held.ref());
+        lookup.announce(moved, held.ref());
         return answers.toResponse(moved, held.ref());
     }
 
     @Override
     public IncidentResponse close(Long id, JwtClaims caller) {
-        Held held = load(id);
+        Held held = lookup.load(id);
         IncidentRecord incident = held.record();
         requireState(incident, "closed", IncidentState.RESOLVED);
         requireTeam(incident, caller);
-        IncidentRecord moved = move(incident, Transition.to(IncidentState.CLOSED));
+        IncidentRecord moved = lookup.move(incident, Transition.to(IncidentState.CLOSED));
         auditService.record(caller.userId(), "INCIDENT_CLOSED", "INCIDENT", id, null);
-        announce(moved, held.ref());
+        lookup.announce(moved, held.ref());
         return answers.toResponse(moved, held.ref());
     }
 
@@ -309,16 +307,16 @@ public class ServiceNowIncidentService implements IncidentApi {
         if (nobodyHadIt) {
             reopen = reopen.withAssignee("");
         }
-        IncidentRecord moved = move(incident, reopen);
+        IncidentRecord moved = lookup.move(incident, reopen);
         auditService.record(caller.userId(), "INCIDENT_REOPENED", "INCIDENT", id, "From " + incident.state());
-        announce(moved, held.ref());
+        lookup.announce(moved, held.ref());
         return answers.toResponse(moved, held.ref());
     }
 
     /** Moves an incident to another team. The new team has to accept it: ServiceNow's rule puts it back to New with nobody assigned. */
     @Override
     public IncidentResponse reassign(Long id, Long teamId, JwtClaims caller) {
-        Held held = load(id);
+        Held held = lookup.load(id);
         IncidentRecord incident = held.record();
         if (!incident.state().isOpen()) {
             throw new ConflictException("Incident " + incident.number() + " is " + incident.state() + " and can no longer be reassigned");
@@ -328,136 +326,24 @@ public class ServiceNowIncidentService implements IncidentApi {
         Long oldTeamId = people.teamId(incident.teamName());
         IncidentRecord moved = ServiceNowCalls.run(() -> store.reassign(incident.sysId(), newTeam));
         auditService.record(caller.userId(), "INCIDENT_REASSIGNED", "INCIDENT", id, "Team " + oldTeamId + " to team " + teamId);
-        announce(moved, held.ref());
+        lookup.announce(moved, held.ref());
         return answers.toResponse(moved, held.ref());
-    }
-
-    // ------------------------------------------------------------------ used by the Major Incident, RCA and Dashboard services
-
-    @Override
-    public InternalIncidentResponse getInternal(Long id) {
-        return internal(load(id));
-    }
-
-    /**
-     * Called by the RCA service when a problem that covers this incident is closed (D32). An incident that is ON_HOLD goes back to
-     * IN_PROGRESS, and the problem's close notes are added as a work note. A finished incident is left alone.
-     * (ServiceNow's own rule does not do this for a normal close: it only acts when a problem is marked as a duplicate, D46.)
-     */
-    @Override
-    public InternalIncidentResponse problemClosed(Long id, ProblemClosedRequest request, JwtClaims caller) {
-        Held held = load(id);
-        IncidentRecord incident = held.record();
-        log.info("Problem {} closed: incident {} is {} in ServiceNow", request.problemNumber(), incident.number(), incident.state());
-        if (!incident.state().isOpen()) {
-            return internal(held);
-        }
-        boolean woken = incident.state() == IncidentState.ON_HOLD;
-        String notes = request.closeNotes() == null ? "" : request.closeNotes().trim();
-        String text = "Related problem " + request.problemNumber() + " closed with the following close notes:\n\n" + notes;
-        if (woken) {
-            Transition resume = Transition.to(IncidentState.IN_PROGRESS);
-            move(incident, notes.isEmpty() ? resume : resume.withComment(authorName(caller), text, true));
-        } else if (!notes.isEmpty()) {
-            ServiceNowCalls.run(() -> {
-                store.addComment(incident.sysId(), authorName(caller), true, text);
-                return null;
-            });
-        }
-        auditService.record(caller.userId(), "PROBLEM_CLOSED_NOTICE", "INCIDENT", id,
-                "Problem " + request.problemNumber() + (woken ? ", incident resumed" : ""));
-        return internal(load(id));
-    }
-
-    /**
-     * The incident follows the status of its major incident (D48): DECLARED is New, MITIGATING is In Progress (the commander works on it),
-     * RESOLVED is Resolved (code "Solution provided", with notes), CLOSED is Closed. ServiceNow's own rules still decide what is allowed.
-     */
-    @Override
-    public InternalIncidentResponse moveForMajorIncident(Long id, MajorIncidentMoveRequest request, JwtClaims caller) {
-        Held held = load(id);
-        IncidentRecord incident = held.record();
-        IncidentState target;
-        try {
-            target = IncidentState.valueOf(request.target().trim().toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Unknown target " + request.target());
-        }
-        String notes = request.notes() == null ? "" : request.notes().trim();
-        Transition transition;
-        switch (target) {
-            case IN_PROGRESS -> {
-                if (incident.state() != IncidentState.NEW && incident.state() != IncidentState.ON_HOLD) {
-                    throw new ConflictException("Incident " + incident.number() + " is " + incident.state() + ". It can only start from NEW or ON_HOLD");
-                }
-                transition = Transition.to(IncidentState.IN_PROGRESS);
-                if (incident.state() == IncidentState.NEW) {
-                    String assignee = request.assigneeSn() != null && !request.assigneeSn().isBlank() ? request.assigneeSn() : caller.sn();
-                    transition = transition.withAssignee(assignee);
-                }
-            }
-            case RESOLVED -> {
-                if (incident.state() != IncidentState.IN_PROGRESS && incident.state() != IncidentState.ON_HOLD) {
-                    throw new ConflictException("Incident " + incident.number() + " is " + incident.state() + ". It can only be resolved from IN_PROGRESS or ON_HOLD");
-                }
-                transition = Transition.to(IncidentState.RESOLVED)
-                        .withResolution(ResolutionCodes.require("Solution provided"), notes.isEmpty() ? "The major incident was resolved" : notes);
-            }
-            case CLOSED -> {
-                requireState(incident, "closed", IncidentState.RESOLVED);
-                transition = Transition.to(IncidentState.CLOSED);
-            }
-            default -> throw new BadRequestException("A major incident moves its incident to IN_PROGRESS, RESOLVED or CLOSED, not " + target);
-        }
-        IncidentRecord moved = move(incident, transition);
-        auditService.record(caller.userId(), "INCIDENT_MOVED_BY_MAJOR_INCIDENT", "INCIDENT", id, incident.state() + " to " + target);
-        announce(moved, held.ref());
-        return internal(load(id));
-    }
-
-    /** One incident belongs to at most one major incident. This link is ICC's own data, so it is kept in incident_ref. */
-    @Override
-    public void linkMajorIncident(Long id, Long majorIncidentId, JwtClaims caller) {
-        IncidentRef ref = refs.byId(id);
-        if (ref.getMajorIncidentId() != null && !ref.getMajorIncidentId().equals(majorIncidentId)) {
-            throw new ConflictException("Incident " + ref.getNumber() + " already has a major incident");
-        }
-        refs.link(ref, majorIncidentId);
-        auditService.record(caller.userId(), "MAJOR_INCIDENT_LINKED", "INCIDENT", id, "Major incident " + majorIncidentId);
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private record Held(IncidentRecord record, IncidentRef ref) {
-    }
-
-    /** Tells the open screens at once that this incident changed (the live feed would find it a few seconds later). */
-    private InternalIncidentResponse internal(Held held) {
-        return answers.toInternal(held.record(), held.ref());
-    }
-
-    private void announce(IncidentRecord record, IncidentRef ref) {
-        events.publish(new IncidentChangedEvent(ref.getId(), record.number(), record.state().name(), java.time.LocalDateTime.now()), record.callerSn());
-    }
-
-    private Held load(Long id) {
-        IncidentRef ref = refs.byId(id);
-        IncidentRecord record = ServiceNowCalls.run(() -> store.find(ref.getSysId()))
-                .orElseThrow(() -> new NotFoundException("Incident", id));
-        return new Held(record, ref);
-    }
-
     /** Employees see only their own incidents; for anyone else's it answers "not found". */
     private Held visible(Long id, JwtClaims caller) {
-        Held held = load(id);
+        Held held = lookup.load(id);
         if (caller.role() == Role.EMPLOYEE && !isMe(held.record().callerSn(), caller)) {
             throw new NotFoundException("Incident", id);
         }
         return held;
     }
 
-    private IncidentRecord move(IncidentRecord incident, Transition transition) {
-        return ServiceNowCalls.run(() -> store.transition(incident.sysId(), transition));
+    /** A comment is written with the name of the person (every ICC comment is saved by the integration user). */
+    private String authorName(JwtClaims caller) {
+        return IncidentRules.authorName(people.nameOf(caller.userId()), caller);
     }
 
     private static boolean isMe(String serviceNowId, JwtClaims caller) {
@@ -479,12 +365,6 @@ public class ServiceNowIncidentService implements IncidentApi {
         if (!sameTeam(incident, caller)) {
             throw new ForbiddenException("This incident belongs to another team");
         }
-    }
-
-    /** A comment is written with the name of the person (every ICC comment is saved by the integration user). */
-    private String authorName(JwtClaims caller) {
-        String name = people.nameOf(caller.userId());
-        return name != null ? name : caller.username();
     }
 
     private static void requireState(IncidentRecord incident, String action, IncidentState required) {

@@ -53,7 +53,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
  */
 @Service
 @ConditionalOnProperty(name = "icc.incident.store", havingValue = "local", matchIfMissing = true)
-public class IncidentService implements IncidentApi {
+public class IncidentService implements IncidentApi, InternalIncidentApi {
 
     private final IncidentDao incidentDao;
     private final IncidentCommentDao commentDao;
