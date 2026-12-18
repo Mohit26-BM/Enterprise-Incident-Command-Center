@@ -1,12 +1,21 @@
 import { Link as RouterLink } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import { ACCENT, INK, LINE, PAGE, PALETTE } from '../theme';
 
 /**
  * The strip on top of a record page: the record type and number on the left, the actions on the right.
  * It stays visible while the page scrolls, so Resolve or Close is always within reach.
  */
+/** The small "back to the list" button every record page has in its header. */
+export function BackButton({ to }: { to: string }) {
+  return (
+    <Button component={RouterLink} to={to} variant="outlined" size="small" aria-label="Back to the list" sx={{ minWidth: 36, px: 1 }}>
+      &lsaquo;
+    </Button>
+  );
+}
+
 export function RecordHeader({ kind, title, back, actions }: { kind: string; title: string; back: ReactNode; actions?: ReactNode }) {
   return (
     <Box

@@ -30,6 +30,9 @@ export const LEVELS = [
   { value: 2, label: '2 - Medium' },
   { value: 3, label: '3 - Low' },
 ];
+/** The words for an impact or urgency number. */
+export const levelLabel = (value: number) => LEVELS.find((l) => l.value === value)?.label ?? String(value);
+
 
 export const PRIORITY_LABEL: Record<number, string> = { 1: 'Critical', 2: 'High', 3: 'Moderate', 4: 'Low', 5: 'Planning' };
 

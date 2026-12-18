@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { EmptyState } from '../../components/illustrations';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { Button, LinearProgress, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField, Typography } from '@mui/material';
+import { Button, LinearProgress, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { useNames } from '../../api/lookups';
 import { useProblems, type ProblemStatus } from '../../api/problems';
 import { useAuth } from '../../auth/AuthContext';
 import { ErrorAlert, ListSkeleton, PriorityChip, ProblemStatusChip, formatDateTime } from '../../components/common';
+import { ListPagination, usePaging } from '../../components/ListPagination';
 import { PROBLEM_STATUSES, PROBLEM_STATUS_LABEL, canCreateProblem, canRunProblems } from './rules';
 
 /** All problems, newest first. A problem records the root cause (RCA) of one or more incidents. */
@@ -14,9 +15,8 @@ export function ProblemListPage() {
   const navigate = useNavigate();
   const { userName } = useNames();
   const [status, setStatus] = useState<ProblemStatus | ''>('');
-  const [page, setPage] = useState(0);
-  const [size, setSize] = useState(10);
-  const problems = useProblems({ status: status || undefined, page, size });
+  const paging = usePaging();
+  const problems = useProblems({ status: status || undefined, page: paging.page, size: paging.size });
   if (!user) return null;
   const rows = problems.data?.items ?? [];
 
@@ -40,7 +40,7 @@ export function ProblemListPage() {
         value={status}
         onChange={(e) => {
           setStatus(e.target.value as ProblemStatus | '');
-          setPage(0);
+          paging.setPage(0);
         }}
         sx={{ width: 200 }}
       >
@@ -110,19 +110,7 @@ export function ProblemListPage() {
           </Table>
         </TableContainer>
         {problems.isLoading && <ListSkeleton />}
-        <TablePagination
-          component="div"
-          count={problems.data?.total ?? 0}
-          page={page}
-          rowsPerPage={size}
-          rowsPerPageOptions={[10, 20, 50]}
-          labelDisplayedRows={({ from, to, count }) => `${from} to ${to} of ${count}`}
-          onPageChange={(_, next) => setPage(next)}
-          onRowsPerPageChange={(e) => {
-            setSize(Number(e.target.value));
-            setPage(0);
-          }}
-        />
+        <ListPagination count={problems.data?.total ?? 0} paging={paging} />
       </Paper>
     </Stack>
   );

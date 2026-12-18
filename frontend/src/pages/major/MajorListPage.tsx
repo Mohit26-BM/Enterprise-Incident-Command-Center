@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { EmptyState } from '../../components/illustrations';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { LinearProgress, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField, Typography } from '@mui/material';
+import { LinearProgress, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { useMajorIncidents, type MajorStatus } from '../../api/majorIncidents';
 import { useNames } from '../../api/lookups';
 import { ErrorAlert, ListSkeleton, MajorStatusChip, formatDateTime } from '../../components/common';
+import { ListPagination, usePaging } from '../../components/ListPagination';
 import { MAJOR_STATUSES, MAJOR_STATUS_LABEL } from './rules';
 
 /** All major incidents, newest first. A major incident is declared from the page of a priority 1 incident. */
@@ -12,9 +13,8 @@ export function MajorListPage() {
   const navigate = useNavigate();
   const { userName } = useNames();
   const [status, setStatus] = useState<MajorStatus | ''>('');
-  const [page, setPage] = useState(0);
-  const [size, setSize] = useState(10);
-  const major = useMajorIncidents({ status: status || undefined, page, size });
+  const paging = usePaging();
+  const major = useMajorIncidents({ status: status || undefined, page: paging.page, size: paging.size });
   const rows = major.data?.items ?? [];
 
   return (
@@ -31,7 +31,7 @@ export function MajorListPage() {
         value={status}
         onChange={(e) => {
           setStatus(e.target.value as MajorStatus | '');
-          setPage(0);
+          paging.setPage(0);
         }}
         sx={{ width: 200 }}
       >
@@ -91,19 +91,7 @@ export function MajorListPage() {
           </Table>
         </TableContainer>
         {major.isLoading && <ListSkeleton />}
-        <TablePagination
-          component="div"
-          count={major.data?.total ?? 0}
-          page={page}
-          rowsPerPage={size}
-          rowsPerPageOptions={[10, 20, 50]}
-          labelDisplayedRows={({ from, to, count }) => `${from} to ${to} of ${count}`}
-          onPageChange={(_, next) => setPage(next)}
-          onRowsPerPageChange={(e) => {
-            setSize(Number(e.target.value));
-            setPage(0);
-          }}
-        />
+        <ListPagination count={major.data?.total ?? 0} paging={paging} />
       </Paper>
     </Stack>
   );
