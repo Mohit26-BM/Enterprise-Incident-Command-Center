@@ -6,9 +6,9 @@
 //   DELETE FROM incident_comment WHERE incident_id IN (SELECT id FROM incident WHERE short_description LIKE '[e2e]%');
 //   DELETE FROM incident WHERE short_description LIKE '[e2e]%';      (in the schema icc_incident)
 import { api, apiLogin, launchBrowser } from './lib/browser.mjs';
+import { newRun, pageHelpers } from './lib/flow.mjs';
 
-const tag = 'E2E' + Date.now().toString(36).toUpperCase();
-const title = (what) => `[e2e] ${tag} ${what}`;
+const { tag, title } = newRun();
 const NETWORK = { category: 'Network', impact: 1, urgency: 1 };
 
 // ---- data prepared through the API (no browser): somebody else's incident, one for the 409 test, one for reassign
@@ -31,13 +31,12 @@ const reopenId = await resolvedThroughApi('resolved, to be reopened by the engin
 const reopenByReporterId = await resolvedThroughApi('resolved, to be reopened by the reporter');
 
 const b = await launchBrowser();
+const { has, waitText } = pageHelpers(b);
 const text = () => b.text();
-const has = async (s) => (await text()).includes(s);
 const fact = async (label, value) => new RegExp(`${label}\\s+${value}`).test(await text());
 const search = async (s) => { await b.setField('Search number or text', s); await b.sleep(700); };
 const rows = () => b.js(`[...document.querySelectorAll('tbody tr')].map(r=>r.textContent)`);
 const waitRow = (s) => b.waitFor(`[...document.querySelectorAll('tbody tr')].some(r=>r.textContent.includes(${JSON.stringify(s)}))`, 'a list row with ' + s);
-const waitText = (s, ms) => b.waitFor(`document.body.innerText.includes(${JSON.stringify(s)})`, 'the text: ' + s, ms);
 const openDetail = async (id) => { await b.go(`/incidents/${id}`); await b.waitFor('/^INC/.test(document.querySelector("h1")?.textContent||"")', 'incident detail ' + id); };
 
 let id;

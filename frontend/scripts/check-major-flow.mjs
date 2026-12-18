@@ -5,9 +5,9 @@
 // It creates incidents whose short description starts with "[e2e]" and major incidents on them. Remove them with
 // the cleanup SQL in the project notes (or leave them: they are harmless test data).
 import { api, apiLogin, launchBrowser } from './lib/browser.mjs';
+import { newRun, pageHelpers } from './lib/flow.mjs';
 
-const tag = 'E2E' + Date.now().toString(36).toUpperCase();
-const title = (what) => `[e2e] ${tag} ${what}`;
+const { tag, title } = newRun();
 
 const employee1 = await apiLogin('ananya@icc.com');
 const netEngineer = await apiLogin('sai@icc.com');
@@ -19,10 +19,7 @@ const staleIncident = await make('declared by someone else meanwhile', 1, 1);
 const lowIncident = await make('printer slow (priority 3)', 2, 2);
 
 const b = await launchBrowser();
-const has = async (s) => (await b.text()).includes(s);
-const waitText = (s, ms) => b.waitFor(`document.body.innerText.includes(${JSON.stringify(s)})`, 'the text: ' + s, ms);
-const openIncident = async (id) => { await b.go(`/incidents/${id}`); await b.waitFor('/^INC/.test(document.querySelector("h1")?.textContent||"")', 'incident ' + id); };
-const openMajor = async (id) => { await b.go(`/major-incidents/${id}`); await b.waitFor('/^Major incident #/.test(document.querySelector("h1")?.textContent||"")', 'major incident ' + id); };
+const { has, waitText, openIncident, openMajor } = pageHelpers(b);
 const escalateButton = () => b.hasButton('Escalate to major incident');
 const order = async (a, c) => { const t = await b.text(); return t.indexOf(a) >= 0 && t.indexOf(c) >= 0 && t.indexOf(a) < t.indexOf(c); };
 

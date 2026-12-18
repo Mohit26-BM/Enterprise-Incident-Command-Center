@@ -6,9 +6,9 @@
 //
 // It creates incidents whose short description starts with "[e2e]", with major incidents and problems on them.
 import { api, apiLogin, launchBrowser } from './lib/browser.mjs';
+import { newRun, pageHelpers } from './lib/flow.mjs';
 
-const tag = 'E2E' + Date.now().toString(36).toUpperCase();
-const title = (what) => `[e2e] ${tag} ${what}`;
+const { tag, title } = newRun();
 
 const employee1 = await apiLogin('ananya@icc.com');
 const netEngineer = await apiLogin('sai@icc.com');
@@ -37,11 +37,8 @@ await api('POST', `/api/problems/${toAccept.id}/confirm`, { token: admin });
 await api('PATCH', `/api/problems/${toAccept.id}`, { token: admin, body: { causeNotes: 'Known limit of the gateway ' + tag } });   // ServiceNow needs the cause notes to accept a risk
 
 const b = await launchBrowser();
-const has = async (s) => (await b.text()).includes(s);
-const waitText = (s, ms) => b.waitFor(`document.body.innerText.includes(${JSON.stringify(s)})`, 'the text: ' + s, ms);
-const waitChip = (s) => b.waitFor(`[...document.querySelectorAll('.MuiChip-root')].some(c=>c.textContent===${JSON.stringify(s)})`, 'the chip ' + s);
+const { has, waitText, waitChip, openProblem } = pageHelpers(b);
 const tab = (name) => b.js(`(() => { const t=[...document.querySelectorAll('[role=tab]')].find(x=>x.textContent.startsWith(${JSON.stringify(name)})); if(!t) return false; t.click(); return true; })()`);
-const openProblem = async (id) => { await b.go(`/problems/${id}`); await b.waitFor('/^PRB/.test(document.querySelector("h1")?.textContent||"")', 'problem ' + id); };
 const enabled = (text) => b.js(`!![...document.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(text)} && !e.disabled)`);
 const dialogEnabled = (text) => b.js(`!![...(document.querySelector('[role=dialog]')?.querySelectorAll('button')||[])].find(e=>e.textContent.trim()===${JSON.stringify(text)} && !e.disabled)`);
 /** Clicks a dialog button and waits until the dialog has really gone (it fades out; the next one must not be mixed up with it). */

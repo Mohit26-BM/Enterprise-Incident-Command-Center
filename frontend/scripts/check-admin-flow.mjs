@@ -7,8 +7,9 @@
 //
 // To check "a service is down", stop the RCA service and run:  EXPECT_RCA_DOWN=1 npm run check:admin
 import { api, apiLogin, launchBrowser } from './lib/browser.mjs';
+import { newRun, pageHelpers } from './lib/flow.mjs';
 
-const tag = 'E2E' + Date.now().toString(36).toUpperCase();
+const { tag } = newRun();
 const rcaDown = process.env.EXPECT_RCA_DOWN === '1';
 
 const admin = await apiLogin('mohit@icc.com');
@@ -27,9 +28,8 @@ const make = async (what, category, impact, urgency) =>
   (await api('POST', '/api/incidents', { token: employee1, body: { shortDescription: `[e2e] ${tag} ${what}`, description: 'Created by the browser check.', category, impact, urgency } })).body;
 
 const b = await launchBrowser();
+const { has, waitText } = pageHelpers(b);
 const text = () => b.text();
-const has = async (s) => (await text()).includes(s);
-const waitText = (s, ms) => b.waitFor(`document.body.innerText.includes(${JSON.stringify(s)})`, 'the text: ' + s, ms);
 // a headline number of the dashboard, read from its tile
 const tileValue = (label) => `document.querySelector('[data-testid="tile-${label}"] [data-value]')?.textContent`;
 const figure = (label) => b.js(`(() => { const t=${tileValue(label)}; return t === undefined || t === '-' ? null : Number(t); })()`);
